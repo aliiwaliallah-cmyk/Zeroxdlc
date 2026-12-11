@@ -6,8 +6,9 @@ import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.util.DefaultSkinHelper;
+import net.minecraft.client.util.SkinTextures;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.Identifier;
+import net.minecraft.text.Text;
 
 import java.util.Locale;
 
@@ -26,7 +27,7 @@ public class TargetHudRenderer {
         }
         if (client != null && client.player != null) {
             client.player.sendMessage(
-                    net.minecraft.text.Text.literal("TargetHUD: " + (enabled ? "ON" : "OFF")),
+                    Text.literal("TargetHUD: " + (enabled ? "ON" : "OFF")),
                     true
             );
         }
@@ -35,7 +36,7 @@ public class TargetHudRenderer {
     public static void setTarget(PlayerEntity player) {
         if (player != null && player.isAlive() && !player.isRemoved()) {
             currentTarget = player;
-            visibleTicks = 80; // يظهر لمدة ~4 ثوانٍ بعد آخر ضربة
+            visibleTicks = 80;
         }
     }
 
@@ -46,7 +47,6 @@ public class TargetHudRenderer {
             return;
         }
 
-        // إذا لم يكن هناك هدف مضروب حديثاً، نتحقق إذا كنت تنظر مباشرة إلى لاعب قريب
         if (currentTarget == null || !currentTarget.isAlive() || currentTarget.isRemoved() || currentTarget.distanceTo(client.player) > 8.0) {
             if (client.targetedEntity instanceof PlayerEntity lookedPlayer && lookedPlayer != client.player) {
                 currentTarget = lookedPlayer;
@@ -79,12 +79,12 @@ public class TargetHudRenderer {
         context.fill(x, y, x + boxW, y + boxH, 0xCC121216);
         context.fill(x, y, x + boxW, y + 2, 0xFF64B5F6);
 
-        // سكن اللاعب (رأس اللاعب مع طبقة القبعة/الـ Hat)
-        Identifier skinTexture = resolveSkinTexture(client, currentTarget);
+        // سكن اللاعب
+        SkinTextures skinTextures = resolveSkinTextures(client, currentTarget);
         int headSize = 28;
         int headX = x + 8;
         int headY = y + 8;
-        PlayerSkinDrawer.draw(context, skinTexture, headX, headY, headSize, true, false);
+        PlayerSkinDrawer.draw(context, skinTextures, headX, headY, headSize);
 
         int infoX = headX + headSize + 8;
         int infoW = boxW - (infoX - x) - 8;
@@ -119,16 +119,23 @@ public class TargetHudRenderer {
         context.fill(infoX, armorBarY, infoX + (int) (infoW * armorRatio), armorBarY + armorBarH, 0xFF4FC3F7);
     }
 
-    private static Identifier resolveSkinTexture(MinecraftClient client, PlayerEntity target) {
+    private static SkinTextures resolveSkinTextures(MinecraftClient client, PlayerEntity target) {
         if (target instanceof AbstractClientPlayerEntity clientPlayer) {
-            return clientPlayer.getSkinTextures().texture();
+            return clientPlayer.getSkinTextures();
         }
         if (client.getNetworkHandler() != null) {
             PlayerListEntry entry = client.getNetworkHandler().getPlayerListEntry(target.getUuid());
             if (entry != null) {
-                return entry.getSkinTextures().texture();
+                return entry.getSkinTextures();
             }
         }
-        return DefaultSkinHelper.getTexture(target.getUuid());
+        return new SkinTextures(
+                DefaultSkinHelper.getTexture(),
+                null,
+                null,
+                null,
+                DefaultSkinHelper.getModel(target.getUuid()),
+                false
+        );
     }
 }
