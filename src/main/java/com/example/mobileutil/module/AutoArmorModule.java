@@ -4,8 +4,9 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ArmorItem;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.text.Text;
 
@@ -71,22 +72,42 @@ public class AutoArmorModule {
         if (equippable != null) {
             return equippable.slot();
         }
-        if (stack.getItem() instanceof ArmorItem armorItem) {
-            return armorItem.getType().getEquipmentSlot();
-        }
         return null;
     }
 
     private static int getArmorScore(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return -1;
-        if (stack.getItem() instanceof ArmorItem armorItem) {
-            var material = armorItem.getMaterial();
-            int baseDef = material.defense().getOrDefault(armorItem.getType(), 0);
-            int toughnessScore = Math.round(material.toughness() * 10.0f);
-            int kbResScore = Math.round(material.knockbackResistance() * 100.0f);
-            return baseDef * 100 + toughnessScore + kbResScore;
+        Item item = stack.getItem();
+
+        if (item == Items.NETHERITE_HELMET || item == Items.NETHERITE_CHESTPLATE
+                || item == Items.NETHERITE_LEGGINGS || item == Items.NETHERITE_BOOTS) {
+            return 600;
         }
+        if (item == Items.DIAMOND_HELMET || item == Items.DIAMOND_CHESTPLATE
+                || item == Items.DIAMOND_LEGGINGS || item == Items.DIAMOND_BOOTS) {
+            return 500;
+        }
+        if (item == Items.IRON_HELMET || item == Items.IRON_CHESTPLATE
+                || item == Items.IRON_LEGGINGS || item == Items.IRON_BOOTS) {
+            return 400;
+        }
+        if (item == Items.CHAINMAIL_HELMET || item == Items.CHAINMAIL_CHESTPLATE
+                || item == Items.CHAINMAIL_LEGGINGS || item == Items.CHAINMAIL_BOOTS) {
+            return 300;
+        }
+        if (item == Items.GOLDEN_HELMET || item == Items.GOLDEN_CHESTPLATE
+                || item == Items.GOLDEN_LEGGINGS || item == Items.GOLDEN_BOOTS) {
+            return 250;
+        }
+        if (item == Items.TURTLE_HELMET) {
+            return 220;
+        }
+        if (item == Items.LEATHER_HELMET || item == Items.LEATHER_CHESTPLATE
+                || item == Items.LEATHER_LEGGINGS || item == Items.LEATHER_BOOTS) {
+            return 200;
+        }
+
         EquippableComponent equippable = stack.get(DataComponentTypes.EQUIPPABLE);
-        return equippable != null ? 1 : -1;
+        return equippable != null ? 100 : -1;
     }
 }
