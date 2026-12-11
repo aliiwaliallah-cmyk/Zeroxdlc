@@ -4,8 +4,8 @@
   "package": "com.example.mobileutil.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "ClientMixins$XrayBlockMixin",
-    "ClientMixins$ZoomFovMixin"
+    "XrayStateMixin",
+    "ZoomMultiplierMixin"
   ],
   "injectors": {
     "defaultRequire": 1
