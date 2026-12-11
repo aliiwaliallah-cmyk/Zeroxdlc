@@ -3,10 +3,12 @@ package com.example.mobileutil;
 import com.example.mobileutil.config.ModConfig;
 import com.example.mobileutil.gui.ModuleBindScreen;
 import com.example.mobileutil.gui.NotificationManager;
+import com.example.mobileutil.gui.TargetHudRenderer;
 import com.example.mobileutil.keybind.KeybindManager;
 import com.example.mobileutil.module.FullbrightModule;
 import com.example.mobileutil.module.KillauraModule;
 import com.example.mobileutil.module.ModuleRegistry;
+import com.example.mobileutil.module.ScaffoldModule;
 import com.example.mobileutil.module.SpeedModule;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -54,12 +56,14 @@ public class MobileUtilClient implements ClientModInitializer {
             String hudText = String.format("FPS: %d | XYZ: %.1f, %.1f, %.1f", fps, x, y, z);
             drawContext.drawTextWithShadow(client.textRenderer, Text.literal(hudText), 8, 8, 0xFFFFFF);
 
+            TargetHudRenderer.render(drawContext, client);
             NotificationManager.render(drawContext, client);
         });
     }
 
     private void onClientTick(MinecraftClient client) {
         NotificationManager.tick();
+        TargetHudRenderer.tick(client);
         FullbrightModule.tick(client);
 
         if (client.player == null || client.world == null) {
@@ -92,6 +96,7 @@ public class MobileUtilClient implements ClientModInitializer {
             prevPressedMap.clear();
         }
 
+        ScaffoldModule.tick(client);
         KillauraModule.tick(client);
         SpeedModule.tick(client);
     }
