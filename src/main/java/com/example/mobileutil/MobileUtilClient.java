@@ -1,7 +1,11 @@
 package com.example.mobileutil;
 
+import com.example.mobileutil.config.ModConfig;
 import com.example.mobileutil.gui.ModuleBindScreen;
 import com.example.mobileutil.keybind.KeybindManager;
+import com.example.mobileutil.module.FullbrightModule;
+import com.example.mobileutil.module.KillauraModule;
+import com.example.mobileutil.module.SpeedModule;
 import com.example.mobileutil.module.XrayModule;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -10,22 +14,23 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
 public class MobileUtilClient implements ClientModInitializer {
 
-    public static boolean fullbrightEnabled = false;
     public static boolean zoomActive = false;
 
     private static KeyBinding openMenuKey;
     private static boolean prevFullbrightPressed = false;
     private static boolean prevXrayPressed = false;
+    private static boolean prevKillauraPressed = false;
+    private static boolean prevSpeedPressed = false;
 
     @Override
     public void onInitializeClient() {
+        ModConfig.get();
+
         openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.mobileutil.menu",
                 InputUtil.Type.KEYSYM,
@@ -50,7 +55,16 @@ public class MobileUtilClient implements ClientModInitializer {
     }
 
     private void onClientTick(MinecraftClient client) {
-        if (client.player == null) return;
+        FullbrightModule.tick(client);
+
+        if (client.player == null || client.world == null) {
+            prevFullbrightPressed = false;
+            prevXrayPressed = false;
+            prevKillauraPressed = false;
+            prevSpeedPressed = false;
+            zoomActive = false;
+            return;
+        }
 
         while (openMenuKey.wasPressed()) {
             client.setScreen(new ModuleBindScreen());
@@ -60,12 +74,7 @@ public class MobileUtilClient implements ClientModInitializer {
         if (client.currentScreen == null) {
             boolean fbPressed = KeybindManager.isHeld(window, "FULLBRIGHT");
             if (fbPressed && !prevFullbrightPressed) {
-                fullbrightEnabled = !fullbrightEnabled;
-                applyFullbright(client);
-                client.player.sendMessage(
-                        Text.literal("Fullbright: " + (fullbrightEnabled ? "ON" : "OFF")),
-                        true
-                );
+                FullbrightModule.toggle(client);
             }
             prevFullbrightPressed = fbPressed;
 
@@ -75,22 +84,28 @@ public class MobileUtilClient implements ClientModInitializer {
             }
             prevXrayPressed = xrayPressed;
 
+            boolean kaPressed = KeybindManager.isHeld(window, "KILLAURA");
+            if (kaPressed && !prevKillauraPressed) {
+                KillauraModule.toggle(client);
+            }
+            prevKillauraPressed = kaPressed;
+
+            boolean spPressed = KeybindManager.isHeld(window, "SPEED");
+            if (spPressed && !prevSpeedPressed) {
+                SpeedModule.toggle(client);
+            }
+            prevSpeedPressed = spPressed;
+
             zoomActive = KeybindManager.isHeld(window, "ZOOM");
         } else {
             zoomActive = false;
             prevFullbrightPressed = false;
             prevXrayPressed = false;
+            prevKillauraPressed = false;
+            prevSpeedPressed = false;
         }
-    }
 
-    public static void applyFullbright(MinecraftClient client) {
-        if (client.player == null) return;
-        if (fullbrightEnabled) {
-            client.player.addStatusEffect(
-                    new StatusEffectInstance(StatusEffects.NIGHT_VISION, -1, 0, false, false)
-            );
-        } else {
-            client.player.removeStatusEffect(StatusEffects.NIGHT_VISION);
-        }
+        KillauraModule.tick(client);
+        SpeedModule.tick(client);
     }
 }
