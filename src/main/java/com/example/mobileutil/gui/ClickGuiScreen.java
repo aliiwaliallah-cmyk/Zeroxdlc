@@ -1,7 +1,6 @@
 package com.example.mobileutil.gui;
 
-import com.example.mobileutil.module.*;
-import net.minecraft.client.MinecraftClient;
+import com.example.mobileutil.config.ModConfig;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
@@ -9,7 +8,7 @@ import net.minecraft.text.Text;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
+import java.util.function.Function;
 
 public class ClickGuiScreen extends Screen {
 
@@ -20,6 +19,7 @@ public class ClickGuiScreen extends Screen {
         PLAYER("Player");
 
         final String label;
+
         Category(String label) {
             this.label = label;
         }
@@ -28,14 +28,14 @@ public class ClickGuiScreen extends Screen {
     private static class ModuleEntry {
         final String name;
         final Category category;
-        final Supplier<Boolean> isEnabled;
-        final Consumer<MinecraftClient> onToggle;
+        final Function<ModConfig, Boolean> getter;
+        final Consumer<ModConfig> toggler;
 
-        ModuleEntry(String name, Category category, Supplier<Boolean> isEnabled, Consumer<MinecraftClient> onToggle) {
+        ModuleEntry(String name, Category category, Function<ModConfig, Boolean> getter, Consumer<ModConfig> toggler) {
             this.name = name;
             this.category = category;
-            this.isEnabled = isEnabled;
-            this.onToggle = onToggle;
+            this.getter = getter;
+            this.toggler = toggler;
         }
     }
 
@@ -50,26 +50,26 @@ public class ClickGuiScreen extends Screen {
 
     private void initModules() {
         // Combat
-        modules.add(new ModuleEntry("KillAura", Category.COMBAT, () -> KillauraModule.enabled, KillauraModule::toggle));
-        modules.add(new ModuleEntry("Criticals", Category.COMBAT, () -> CriticalsModule.enabled, CriticalsModule::toggle));
-        modules.add(new ModuleEntry("AutoArmor", Category.COMBAT, () -> AutoArmorModule.enabled, AutoArmorModule::toggle));
-        modules.add(new ModuleEntry("Velocity", Category.COMBAT, () -> VelocityModule.enabled, VelocityModule::toggle));
+        modules.add(new ModuleEntry("KillAura", Category.COMBAT, c -> c.killauraEnabled, c -> c.killauraEnabled = !c.killauraEnabled));
+        modules.add(new ModuleEntry("Criticals", Category.COMBAT, c -> c.criticalsEnabled, c -> c.criticalsEnabled = !c.criticalsEnabled));
+        modules.add(new ModuleEntry("Velocity", Category.COMBAT, c -> c.velocityEnabled, c -> c.velocityEnabled = !c.velocityEnabled));
+        modules.add(new ModuleEntry("AutoArmor", Category.COMBAT, c -> c.autoArmorEnabled, c -> c.autoArmorEnabled = !c.autoArmorEnabled));
 
         // Movement
-        modules.add(new ModuleEntry("Sprint", Category.MOVEMENT, () -> SprintModule.enabled, SprintModule::toggle));
-        modules.add(new ModuleEntry("Step", Category.MOVEMENT, () -> StepModule.enabled, StepModule::toggle));
-        modules.add(new ModuleEntry("SafeWalk", Category.MOVEMENT, () -> SafeWalkModule.enabled, SafeWalkModule::toggle));
-        modules.add(new ModuleEntry("FastPlace", Category.MOVEMENT, () -> FastPlaceModule.enabled, FastPlaceModule::toggle));
+        modules.add(new ModuleEntry("Sprint", Category.MOVEMENT, c -> c.sprintEnabled, c -> c.sprintEnabled = !c.sprintEnabled));
+        modules.add(new ModuleEntry("Step", Category.MOVEMENT, c -> c.stepEnabled, c -> c.stepEnabled = !c.stepEnabled));
+        modules.add(new ModuleEntry("SafeWalk", Category.MOVEMENT, c -> c.safeWalkEnabled, c -> c.safeWalkEnabled = !c.safeWalkEnabled));
+        modules.add(new ModuleEntry("FastPlace", Category.MOVEMENT, c -> c.fastPlaceEnabled, c -> c.fastPlaceEnabled = !c.fastPlaceEnabled));
 
         // Visuals
-        modules.add(new ModuleEntry("Xray", Category.VISUALS, () -> XrayModule.enabled, XrayModule::toggle));
-        modules.add(new ModuleEntry("ESP", Category.VISUALS, () -> EspModule.enabled, EspModule::toggle));
-        modules.add(new ModuleEntry("Keystrokes", Category.VISUALS, () -> KeystrokesModule.enabled, KeystrokesModule::toggle));
-        modules.add(new ModuleEntry("ArmorHUD", Category.VISUALS, () -> ArmorHudModule.enabled, ArmorHudModule::toggle));
+        modules.add(new ModuleEntry("Xray", Category.VISUALS, c -> c.xrayEnabled, c -> c.xrayEnabled = !c.xrayEnabled));
+        modules.add(new ModuleEntry("ESP", Category.VISUALS, c -> c.espEnabled, c -> c.espEnabled = !c.espEnabled));
+        modules.add(new ModuleEntry("Keystrokes", Category.VISUALS, c -> c.keystrokesEnabled, c -> c.keystrokesEnabled = !c.keystrokesEnabled));
+        modules.add(new ModuleEntry("ArmorHUD", Category.VISUALS, c -> c.armorHudEnabled, c -> c.armorHudEnabled = !c.armorHudEnabled));
 
         // Player
-        modules.add(new ModuleEntry("AutoGapple", Category.PLAYER, () -> AutoGappleModule.enabled, AutoGappleModule::toggle));
-        modules.add(new ModuleEntry("AutoTotem", Category.PLAYER, () -> AutoTotemModule.enabled, AutoTotemModule::toggle));
+        modules.add(new ModuleEntry("AutoGapple", Category.PLAYER, c -> c.autoGappleEnabled, c -> c.autoGappleEnabled = !c.autoGappleEnabled));
+        modules.add(new ModuleEntry("AutoTotem", Category.PLAYER, c -> c.autoTotemEnabled, c -> c.autoTotemEnabled = !c.autoTotemEnabled));
     }
 
     @Override
@@ -81,7 +81,8 @@ public class ClickGuiScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         if (context == null || this.textRenderer == null) return;
 
-        // خلفية شفافة داكنة
+        ModConfig cfg = ModConfig.get();
+
         context.fill(0, 0, this.width, this.height, 0x88000000);
 
         int panelWidth = Math.min(this.width - 24, 340);
@@ -89,15 +90,12 @@ public class ClickGuiScreen extends Screen {
         int panelX = (this.width - panelWidth) / 2;
         int panelY = (this.height - panelHeight) / 2;
 
-        // الإطار الرئيسي للقائمة
         context.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, 0xE614171F);
         context.drawBorder(panelX, panelY, panelWidth, panelHeight, 0xFF3A7BD5);
 
-        // شريط العنوان
         context.fill(panelX, panelY, panelX + panelWidth, panelY + 22, 0xFF1C2230);
         context.drawTextWithShadow(this.textRenderer, Text.literal("ZEROXDLC"), panelX + 10, panelY + 7, 0xFFFFFF);
 
-        // أزرار التصنيفات
         Category[] cats = Category.values();
         int tabWidth = (panelWidth - 16) / cats.length;
         int tabY = panelY + 26;
@@ -112,7 +110,6 @@ public class ClickGuiScreen extends Screen {
                     tx + (tabWidth - 4) / 2, tabY + 5, active ? 0xFFFFFF : 0xB0B8C8);
         }
 
-        // قائمة الميزات للتصنيف المختار
         List<ModuleEntry> filtered = new ArrayList<>();
         for (ModuleEntry m : modules) {
             if (m.category == selectedCategory) {
@@ -129,10 +126,12 @@ public class ClickGuiScreen extends Screen {
         for (ModuleEntry mod : filtered) {
             if (y + rowHeight >= listTop && y <= listBottom) {
                 boolean on = false;
-                try {
-                    Boolean state = mod.isEnabled.get();
-                    on = state != null && state;
-                } catch (Exception ignored) {
+                if (cfg != null) {
+                    try {
+                        Boolean v = mod.getter.apply(cfg);
+                        on = v != null && v;
+                    } catch (Exception ignored) {
+                    }
                 }
 
                 int rowBg = on ? 0xFF1F4E3D : 0xFF232938;
@@ -158,12 +157,12 @@ public class ClickGuiScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
+            ModConfig cfg = ModConfig.get();
             int panelWidth = Math.min(this.width - 24, 340);
             int panelHeight = Math.min(this.height - 24, 230);
             int panelX = (this.width - panelWidth) / 2;
             int panelY = (this.height - panelHeight) / 2;
 
-            // فحص النقر على التصنيفات
             Category[] cats = Category.values();
             int tabWidth = (panelWidth - 16) / cats.length;
             int tabY = panelY + 26;
@@ -178,7 +177,6 @@ public class ClickGuiScreen extends Screen {
                 }
             }
 
-            // فحص النقر على الميزات
             List<ModuleEntry> filtered = new ArrayList<>();
             for (ModuleEntry m : modules) {
                 if (m.category == selectedCategory) {
@@ -196,9 +194,12 @@ public class ClickGuiScreen extends Screen {
                 if (y + rowHeight >= listTop && y <= listBottom) {
                     if (mouseX >= panelX + 10 && mouseX <= panelX + panelWidth - 10
                             && mouseY >= y && mouseY <= y + rowHeight) {
-                        try {
-                            mod.onToggle.accept(this.client);
-                        } catch (Exception ignored) {
+                        if (cfg != null) {
+                            try {
+                                mod.toggler.accept(cfg);
+                                cfg.save();
+                            } catch (Exception ignored) {
+                            }
                         }
                         return true;
                     }
