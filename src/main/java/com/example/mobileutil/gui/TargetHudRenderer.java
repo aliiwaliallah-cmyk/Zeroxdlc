@@ -129,13 +129,6 @@ public class TargetHudRenderer {
                 return entry.getSkinTextures();
             }
         }
-        return new SkinTextures(
-                DefaultSkinHelper.getTexture(),
-                null,
-                null,
-                null,
-                DefaultSkinHelper.getModel(target.getUuid()),
-                false
-        );
+        return DefaultSkinHelper.getSkinTextures(target.getUuid());
     }
 }
