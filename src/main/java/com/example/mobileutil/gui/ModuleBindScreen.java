@@ -1,36 +1,30 @@
 package com.example.mobileutil.gui;
 
 import com.example.mobileutil.keybind.KeybindManager;
-import com.example.mobileutil.module.FullbrightModule;
-import com.example.mobileutil.module.KillauraModule;
-import com.example.mobileutil.module.SpeedModule;
-import com.example.mobileutil.module.XrayModule;
+import com.example.mobileutil.module.ModuleRegistry;
+import com.example.mobileutil.module.ModuleRegistry.Category;
+import com.example.mobileutil.module.ModuleRegistry.ModuleEntry;
+import com.example.mobileutil.module.ModuleRegistry.SettingItem;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class ModuleBindScreen extends Screen {
 
-    private static final List<String> FEATURES = List.of("FULLBRIGHT", "XRAY", "ZOOM", "KILLAURA", "SPEED");
+    private static final int ROW_H = 22;
+    private static final int SUB_H = 18;
+    private static final int GAP = 4;
+
+    private final Set<String> expandedModules = new HashSet<>();
 
     public ModuleBindScreen() {
-        super(Text.literal("Utility Bind Menu"));
-    }
-
-    @Override
-    protected void init() {
-        this.addDrawableChild(ButtonWidget.builder(
-                Text.literal("Open Config"),
-                btn -> {
-                    if (this.client != null) {
-                        this.client.setScreen(new ConfigScreen(this));
-                    }
-                }
-        ).dimensions(this.width / 2 - 60, this.height - 32, 120, 20).build());
+        super(Text.literal("Utility Menu"));
+        ModuleRegistry.init();
     }
 
     @Override
@@ -39,34 +33,67 @@ public class ModuleBindScreen extends Screen {
 
         context.drawCenteredTextWithShadow(
                 this.textRenderer,
-                Text.literal("Left Click: Toggle | Middle Click: Bind Key"),
+                Text.literal("LMB: Toggle | RMB: Settings Below | MMB: Bind"),
                 this.width / 2,
-                20,
+                14,
                 0xFFFFFF
         );
 
-        int startY = 55;
-        int rowHeight = 28;
+        int colWidth = 148;
+        int colGap = 10;
+        Category[] categories = Category.values();
+        int totalWidth = categories.length * colWidth + (categories.length - 1) * colGap;
+        int startX = (this.width - totalWidth) / 2;
+        int topY = 36;
 
-        for (int i = 0; i < FEATURES.size(); i++) {
-            String feature = FEATURES.get(i);
-            int y = startY + (i * rowHeight);
-            int x = this.width / 2 - 110;
-            int w = 220;
-            int h = 22;
+        for (int c = 0; c < categories.length; c++) {
+            Category cat = categories[c];
+            int x = startX + c * (colWidth + colGap);
+            int y = topY;
 
-            boolean hovered = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
-            boolean listeningThis = feature.equals(KeybindManager.getListeningFeature());
+            // عنوان الفئة (COMBAT / MOVEMENT / VISUAL)
+            context.fill(x, y, x + colWidth, y + 18, 0xCC1565C0);
+            context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(cat.displayName), x + colWidth / 2, y + 5, 0xFFFFFF);
+            y += 22;
 
-            int bgColor = listeningThis ? 0xAA2E7D32 : (hovered ? 0xAA444444 : 0xAA1E1E1E);
-            context.fill(x, y, x + w, y + h, bgColor);
+            List<ModuleEntry> mods = ModuleRegistry.byCategory(cat);
+            for (ModuleEntry mod : mods) {
+                boolean hovered = mouseX >= x && mouseX <= x + colWidth && mouseY >= y && mouseY <= y + ROW_H;
+                boolean listeningThis = mod.id.equals(KeybindManager.getListeningFeature());
+                boolean isExpanded = expandedModules.contains(mod.id);
 
-            String bindText = listeningThis
-                    ? "Press any key/button..."
-                    : "[" + KeybindManager.getBind(feature).getDisplayName() + "]";
+                int bgColor = listeningThis
+                        ? 0xCC2E7D32
+                        : (mod.isEnabled() ? (hovered ? 0xCC388E3C : 0xCC1B5E20) : (hovered ? 0xCC424242 : 0xCC1E1E1E));
 
-            context.drawTextWithShadow(this.textRenderer, Text.literal(feature), x + 8, y + 7, 0xFFFFFF);
-            context.drawTextWithShadow(this.textRenderer, Text.literal(bindText), x + w - 85, y + 7, 0xFFD54F);
+                context.fill(x, y, x + colWidth, y + ROW_H, bgColor);
+
+                String bindLabel = listeningThis
+                        ? "..."
+                        : "[" + KeybindManager.getBind(mod.id).getDisplayName() + "]";
+
+                String titleText = mod.id + (mod.getSettings().isEmpty() ? "" : (isExpanded ? " v" : " >"));
+                context.drawTextWithShadow(this.textRenderer, Text.literal(titleText), x + 5, y + 7, 0xFFFFFF);
+                context.drawTextWithShadow(this.textRenderer, Text.literal(bindLabel), x + colWidth - 46, y + 7, 0xFFD54F);
+
+                y += ROW_H + GAP;
+
+                // عرض الإعدادات مباشرة أسفل الميزة إذا كانت مفتوحة بالكليك الأيمن
+                if (isExpanded) {
+                    List<SettingItem> settings = mod.getSettings();
+                    for (SettingItem setting : settings) {
+                        boolean subHovered = mouseX >= x + 4 && mouseX <= x + colWidth && mouseY >= y && mouseY <= y + SUB_H;
+                        int subBg = subHovered ? 0xCC3A3A3A : 0xCC141414;
+
+                        context.fill(x + 4, y, x + colWidth, y + SUB_H, subBg);
+                        context.fill(x + 4, y, x + 6, y + SUB_H, 0xFF64B5F6);
+                        context.drawTextWithShadow(this.textRenderer, Text.literal(setting.label), x + 10, y + 5, 0xE0E0E0);
+
+                        y += SUB_H + 2;
+                    }
+                    y += 2;
+                }
+            }
         }
 
         super.render(context, mouseX, mouseY, delta);
@@ -78,24 +105,57 @@ public class ModuleBindScreen extends Screen {
             return KeybindManager.handleMousePress(button);
         }
 
-        int startY = 55;
-        int rowHeight = 28;
+        MinecraftClient client = MinecraftClient.getInstance();
+        int colWidth = 148;
+        int colGap = 10;
+        Category[] categories = Category.values();
+        int totalWidth = categories.length * colWidth + (categories.length - 1) * colGap;
+        int startX = (this.width - totalWidth) / 2;
+        int topY = 36;
 
-        for (int i = 0; i < FEATURES.size(); i++) {
-            String feature = FEATURES.get(i);
-            int y = startY + (i * rowHeight);
-            int x = this.width / 2 - 110;
-            int w = 220;
-            int h = 22;
+        for (int c = 0; c < categories.length; c++) {
+            Category cat = categories[c];
+            int x = startX + c * (colWidth + colGap);
+            int y = topY + 22;
 
-            boolean hovered = mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h;
-            if (hovered) {
-                if (button == 2) {
-                    KeybindManager.startListening(feature);
-                    return true;
-                } else if (button == 0) {
-                    toggleFeature(feature);
-                    return true;
+            List<ModuleEntry> mods = ModuleRegistry.byCategory(cat);
+            for (ModuleEntry mod : mods) {
+                if (mouseX >= x && mouseX <= x + colWidth && mouseY >= y && mouseY <= y + ROW_H) {
+                    if (button == 0) {
+                        mod.toggle(client);
+                        return true;
+                    } else if (button == 1) {
+                        if (!mod.getSettings().isEmpty()) {
+                            if (expandedModules.contains(mod.id)) {
+                                expandedModules.remove(mod.id);
+                            } else {
+                                expandedModules.add(mod.id);
+                            }
+                        }
+                        return true;
+                    } else if (button == 2) {
+                        KeybindManager.startListening(mod.id);
+                        return true;
+                    }
+                }
+
+                y += ROW_H + GAP;
+
+                if (expandedModules.contains(mod.id)) {
+                    List<SettingItem> settings = mod.getSettings();
+                    for (SettingItem setting : settings) {
+                        if (mouseX >= x + 4 && mouseX <= x + colWidth && mouseY >= y && mouseY <= y + SUB_H) {
+                            if (button == 0 && setting.onLeftAdjust != null) {
+                                setting.onLeftAdjust.run();
+                                return true;
+                            } else if (button == 1 && setting.onRightAdjust != null) {
+                                setting.onRightAdjust.run();
+                                return true;
+                            }
+                        }
+                        y += SUB_H + 2;
+                    }
+                    y += 2;
                 }
             }
         }
@@ -109,19 +169,6 @@ public class ModuleBindScreen extends Screen {
             return KeybindManager.handleKeyPress(keyCode);
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
-    }
-
-    private void toggleFeature(String feature) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if ("XRAY".equals(feature)) {
-            XrayModule.toggle(client);
-        } else if ("FULLBRIGHT".equals(feature)) {
-            FullbrightModule.toggle(client);
-        } else if ("KILLAURA".equals(feature)) {
-            KillauraModule.toggle(client);
-        } else if ("SPEED".equals(feature)) {
-            SpeedModule.toggle(client);
-        }
     }
 
     @Override
