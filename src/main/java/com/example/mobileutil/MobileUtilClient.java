@@ -10,6 +10,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
@@ -59,6 +61,7 @@ public class MobileUtilClient implements ClientModInitializer {
             boolean fbPressed = KeybindManager.isHeld(window, "FULLBRIGHT");
             if (fbPressed && !prevFullbrightPressed) {
                 fullbrightEnabled = !fullbrightEnabled;
+                applyFullbright(client);
                 client.player.sendMessage(
                         Text.literal("Fullbright: " + (fullbrightEnabled ? "ON" : "OFF")),
                         true
@@ -77,6 +80,17 @@ public class MobileUtilClient implements ClientModInitializer {
             zoomActive = false;
             prevFullbrightPressed = false;
             prevXrayPressed = false;
+        }
+    }
+
+    public static void applyFullbright(MinecraftClient client) {
+        if (client.player == null) return;
+        if (fullbrightEnabled) {
+            client.player.addStatusEffect(
+                    new StatusEffectInstance(StatusEffects.NIGHT_VISION, -1, 0, false, false)
+            );
+        } else {
+            client.player.removeStatusEffect(StatusEffects.NIGHT_VISION);
         }
     }
 }
