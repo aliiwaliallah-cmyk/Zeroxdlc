@@ -1,85 +1,82 @@
 package com.example.mobileutil;
 
+import com.example.mobileutil.gui.ModuleBindScreen;
+import com.example.mobileutil.keybind.KeybindManager;
+import com.example.mobileutil.module.XrayModule;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
 public class MobileUtilClient implements ClientModInitializer {
 
-    public static boolean fullbrightEnabled = true;
+    public static boolean fullbrightEnabled = false;
     public static boolean zoomActive = false;
-    private static Double savedFov = null;
 
-    private static KeyBinding toggleFullbrightKey;
-    private static KeyBinding zoomKey;
+    private static KeyBinding openMenuKey;
+    private static boolean prevFullbrightPressed = false;
+    private static boolean prevXrayPressed = false;
 
     @Override
     public void onInitializeClient() {
-        toggleFullbrightKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.mobileutil.fullbright",
+        openMenuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.mobileutil.menu",
                 InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_G,
-                "category.mobileutil.main"
+                GLFW.GLFW_KEY_RIGHT_SHIFT,
+                "category.mobileutil.general"
         ));
 
-        zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.mobileutil.zoom",
-                InputUtil.Type.KEYSYM,
-                GLFW.GLFW_KEY_C,
-                "category.mobileutil.main"
-        ));
+        ClientTickEvents.END_CLIENT_TICK.register(this::onClientTick);
 
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.player == null) return;
+        HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
+            MinecraftClient client = MinecraftClient.getInstance();
+            if (client.player == null || client.options.hudHidden) return;
 
-            while (toggleFullbrightKey.wasPressed()) {
+            int fps = client.getCurrentFps();
+            double x = client.player.getX();
+            double y = client.player.getY();
+            double z = client.player.getZ();
+
+            String hudText = String.format("FPS: %d | XYZ: %.1f, %.1f, %.1f", fps, x, y, z);
+            drawContext.drawTextWithShadow(client.textRenderer, Text.literal(hudText), 8, 8, 0xFFFFFF);
+        });
+    }
+
+    private void onClientTick(MinecraftClient client) {
+        if (client.player == null) return;
+
+        while (openMenuKey.wasPressed()) {
+            client.setScreen(new ModuleBindScreen());
+        }
+
+        long window = client.getWindow().getHandle();
+        if (client.currentScreen == null) {
+            boolean fbPressed = KeybindManager.isHeld(window, "FULLBRIGHT");
+            if (fbPressed && !prevFullbrightPressed) {
                 fullbrightEnabled = !fullbrightEnabled;
                 client.player.sendMessage(
                         Text.literal("Fullbright: " + (fullbrightEnabled ? "ON" : "OFF")),
                         true
                 );
             }
+            prevFullbrightPressed = fbPressed;
 
-            handleZoom(client);
-        });
-
-        HudRenderCallback.EVENT.register(this::renderHud);
-    }
-
-    private void handleZoom(MinecraftClient client) {
-        boolean pressed = zoomKey.isPressed();
-        if (pressed && !zoomActive) {
-            savedFov = client.options.getFov().getValue().doubleValue();
-            client.options.getFov().setValue(30);
-            zoomActive = true;
-        } else if (!pressed && zoomActive) {
-            if (savedFov != null) {
-                client.options.getFov().setValue(savedFov.intValue());
+            boolean xrayPressed = KeybindManager.isHeld(window, "XRAY");
+            if (xrayPressed && !prevXrayPressed) {
+                XrayModule.toggle(client);
             }
+            prevXrayPressed = xrayPressed;
+
+            zoomActive = KeybindManager.isHeld(window, "ZOOM");
+        } else {
             zoomActive = false;
+            prevFullbrightPressed = false;
+            prevXrayPressed = false;
         }
-    }
-
-    private void renderHud(DrawContext context, RenderTickCounter tickCounter) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.options.hudHidden) return;
-
-        int fps = client.getCurrentFps();
-        double x = client.player.getX();
-        double y = client.player.getY();
-        double z = client.player.getZ();
-
-        String info = String.format("FPS: %d | XYZ: %.1f / %.1f / %.1f | FB: %s",
-                fps, x, y, z, fullbrightEnabled ? "ON" : "OFF");
-
-        context.drawTextWithShadow(client.textRenderer, Text.literal(info), 8, 8, 0xFFFFFF);
     }
 }
