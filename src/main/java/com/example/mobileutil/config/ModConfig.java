@@ -15,7 +15,10 @@ public class ModConfig {
     public enum SpeedMode {
         GRIM_ENTITY,
         VANILLA,
-        NCP
+        NCP,
+        STRAFE_HOP,
+        LOW_HOP,
+        BOOST
     }
 
     public enum KillAuraMode {
@@ -45,9 +48,10 @@ public class ModConfig {
 
     // Speed settings
     public SpeedMode speedMode = SpeedMode.GRIM_ENTITY;
-    public double grimEntityBoost = 0.06;
-    public double vanillaSpeedMultiplier = 1.25;
-    public double ncpSpeedBoost = 0.08;
+    public double grimEntityBoost = 0.14;
+    public double vanillaSpeedMultiplier = 1.65;
+    public double ncpSpeedBoost = 0.16;
+    public double customSpeedPower = 0.24;
 
     // AutoGapple (tied to HVH)
     public boolean autoGappleEnabled = false;
@@ -107,9 +111,10 @@ public class ModConfig {
         kaMaxAngle = MathHelper.clamp(kaMaxAngle, 15.0f, 180.0f);
         kaExtraDelayTicks = MathHelper.clamp(kaExtraDelayTicks, 0, 10);
 
-        grimEntityBoost = MathHelper.clamp(grimEntityBoost, 0.0, 0.25);
-        vanillaSpeedMultiplier = MathHelper.clamp(vanillaSpeedMultiplier, 1.0, 2.5);
-        ncpSpeedBoost = MathHelper.clamp(ncpSpeedBoost, 0.0, 0.30);
+        grimEntityBoost = MathHelper.clamp(grimEntityBoost, 0.0, 0.60);
+        vanillaSpeedMultiplier = MathHelper.clamp(vanillaSpeedMultiplier, 1.0, 3.5);
+        ncpSpeedBoost = MathHelper.clamp(ncpSpeedBoost, 0.0, 0.65);
+        customSpeedPower = MathHelper.clamp(customSpeedPower, 0.05, 1.20);
 
         autoGappleHealth = MathHelper.clamp(autoGappleHealth, 2.0f, 19.0f);
         flySpeed = MathHelper.clamp(flySpeed, 0.2, 2.5);
