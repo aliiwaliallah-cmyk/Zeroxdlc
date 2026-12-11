@@ -1,19 +1,23 @@
 {
   "schemaVersion": 1,
   "id": "mobileutil",
-  "version": "1.0.0",
-  "name": "Mobile Utility Client",
-  "description": "Simple Fabric 1.21.4 utility client for mobile launchers.",
-  "authors": ["You"],
-  "license": "MIT",
+  "version": "${version}",
+  "name": "Mobile Util",
+  "description": "Utility client mod for Minecraft 1.21.4",
+  "authors": [
+    "Zeroxdlc"
+  ],
   "environment": "client",
   "entrypoints": {
     "client": [
       "com.example.mobileutil.MobileUtilClient"
     ]
   },
+  "mixins": [
+    "mobileutil.mixins.json"
+  ],
   "depends": {
-    "fabricloader": ">=0.16.0",
+    "fabricloader": ">=0.16.10",
     "minecraft": "~1.21.4",
     "java": ">=21",
     "fabric-api": "*"
