@@ -25,11 +25,16 @@ public class KillauraModule {
         enabled = !enabled;
         cooldownWaitTicks = 0;
         if (client != null && client.player != null) {
+            ModConfig cfg = ModConfig.get();
             client.player.sendMessage(
-                    Text.literal("KillAura: " + (enabled ? "ON (Legit)" : "OFF")),
+                    Text.literal("KillAura (" + cfg.kaMode.name() + "): " + (enabled ? "ON" : "OFF")),
                     true
             );
         }
+    }
+
+    public static boolean isHvhActive() {
+        return enabled && ModConfig.get().kaMode == ModConfig.KillAuraMode.HVH;
     }
 
     public static void tick(MinecraftClient client) {
@@ -42,18 +47,45 @@ public class KillauraModule {
         }
 
         ModConfig cfg = ModConfig.get();
+        ModConfig.KillAuraMode mode = cfg.kaMode;
 
         if (cooldownWaitTicks > 0) {
             cooldownWaitTicks--;
             return;
         }
 
-        // احترام شحن الضربة لضمان ضربة كاملة وشرعية أمام Grim/Vulcan
-        if (client.player.getAttackCooldownProgress(0.5f) < 1.0f) {
+        float minCooldown = switch (mode) {
+            case LEGIT -> 1.0f;
+            case GRIM -> 0.96f;
+            case VULCAN -> 0.92f;
+            case NCP -> 0.90f;
+            case HVH -> 0.80f;
+        };
+
+        if (client.player.getAttackCooldownProgress(0.5f) < minCooldown) {
             return;
         }
 
-        LivingEntity target = findClosestTarget(client, cfg);
+        double effectiveRange = switch (mode) {
+            case LEGIT -> Math.min(cfg.kaRange, 3.4);
+            case GRIM -> Math.min(Math.max(cfg.kaRange, 3.5), 3.9);
+            case VULCAN -> Math.min(Math.max(cfg.kaRange, 3.6), 4.1);
+            case NCP -> Math.min(Math.max(cfg.kaRange, 3.7), 4.2);
+            case HVH -> Math.max(cfg.kaRange, 4.5);
+        };
+
+        float effectiveAngle = switch (mode) {
+            case LEGIT -> Math.min(cfg.kaMaxAngle, 65.0f);
+            case GRIM -> Math.min(Math.max(cfg.kaMaxAngle, 80.0f), 115.0f);
+            case VULCAN -> Math.min(Math.max(cfg.kaMaxAngle, 95.0f), 140.0f);
+            case NCP -> Math.min(Math.max(cfg.kaMaxAngle, 100.0f), 150.0f);
+            case HVH -> 180.0f;
+        };
+
+        boolean allowThroughWalls = (mode == ModConfig.KillAuraMode.HVH);
+        boolean useSilentRotations = cfg.kaServerLook || (mode != ModConfig.KillAuraMode.LEGIT);
+
+        LivingEntity target = findClosestTarget(client, effectiveRange, allowThroughWalls);
         if (target == null) {
             return;
         }
@@ -62,15 +94,15 @@ public class KillauraModule {
         float targetYaw = rotations[0];
         float targetPitch = rotations[1];
 
-        if (!isWithinAngle(client.player.getYaw(), client.player.getPitch(), targetYaw, targetPitch, cfg.kaMaxAngle)) {
+        if (mode != ModConfig.KillAuraMode.HVH &&
+                !isWithinAngle(client.player.getYaw(), client.player.getPitch(), targetYaw, targetPitch, effectiveAngle)) {
             return;
         }
 
         float prevYaw = client.player.getYaw();
         float prevPitch = client.player.getPitch();
 
-        if (cfg.kaServerLook) {
-            // إرسال اتجاه الالتفات إلى السيرفر فقط دون تحريك كاميرا اللاعب المحلية (Client Look يبقى ثابتاً)
+        if (useSilentRotations) {
             client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
                     targetYaw,
                     targetPitch,
@@ -89,25 +121,31 @@ public class KillauraModule {
         client.interactionManager.attackEntity(client.player, target);
         client.player.swingHand(Hand.MAIN_HAND);
 
-        if (cfg.kaServerLook) {
-            // إرجاع الاتجاه إلى قيمته الأصلية كي لا تتغير زاوية الكاميرا على الشاشة
+        if (useSilentRotations) {
             client.player.setYaw(prevYaw);
             client.player.setPitch(prevPitch);
         }
 
-        // تأخير بشري بسيط لتجنب الأنماط الثابتة (CPS / Timing patterns)
-        int randomJitter = ThreadLocalRandom.current().nextInt(0, 2);
-        cooldownWaitTicks = cfg.kaExtraDelayTicks + randomJitter;
+        int baseDelay = switch (mode) {
+            case LEGIT -> Math.max(cfg.kaExtraDelayTicks, 1);
+            case GRIM -> 1;
+            case VULCAN, NCP -> 1;
+            case HVH -> 0;
+        };
+
+        int jitterBound = (mode == ModConfig.KillAuraMode.HVH) ? 1 : 2;
+        int randomJitter = ThreadLocalRandom.current().nextInt(0, jitterBound);
+        cooldownWaitTicks = baseDelay + randomJitter;
     }
 
-    private static LivingEntity findClosestTarget(MinecraftClient client, ModConfig cfg) {
+    private static LivingEntity findClosestTarget(MinecraftClient client, double maxRange, boolean allowThroughWalls) {
         PlayerEntity player = client.player;
         Vec3d eyePos = player.getEyePos();
 
         List<LivingEntity> candidates = client.world.getEntitiesByClass(
                 LivingEntity.class,
-                player.getBoundingBox().expand(cfg.kaRange),
-                entity -> isValidTarget(player, entity, cfg.kaRange) && player.canSee(entity)
+                player.getBoundingBox().expand(maxRange),
+                entity -> isValidTarget(player, entity, maxRange) && (allowThroughWalls || player.canSee(entity))
         );
 
         return candidates.stream()
