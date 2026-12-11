@@ -1,6 +1,7 @@
 package com.example.mobileutil.module;
 
 import com.example.mobileutil.config.ModConfig;
+import com.example.mobileutil.gui.TargetHudRenderer;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -79,6 +80,10 @@ public class KillauraModule {
         } else {
             client.player.setYaw(targetYaw);
             client.player.setPitch(targetPitch);
+        }
+
+        if (target instanceof PlayerEntity targetPlayer) {
+            TargetHudRenderer.setTarget(targetPlayer);
         }
 
         client.interactionManager.attackEntity(client.player, target);
