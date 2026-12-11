@@ -23,6 +23,9 @@ public class ModConfig {
 
     public enum KillAuraMode {
         LEGIT,
+        GRIM,
+        VULCAN,
+        NCP,
         HVH
     }
 
