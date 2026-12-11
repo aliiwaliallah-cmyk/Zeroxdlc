@@ -3,6 +3,7 @@ package com.example.mobileutil.module;
 import com.example.mobileutil.MobileUtilClient;
 import com.example.mobileutil.config.ModConfig;
 import com.example.mobileutil.gui.NotificationManager;
+import com.example.mobileutil.gui.TargetHudRenderer;
 import net.minecraft.client.MinecraftClient;
 
 import java.util.ArrayList;
@@ -97,6 +98,14 @@ public class ModuleRegistry {
         ));
 
         MODULES.add(new ModuleEntry(
+                "SCAFFOLD",
+                Category.MOVEMENT,
+                () -> ScaffoldModule.enabled,
+                ScaffoldModule::toggle,
+                List::of
+        ));
+
+        MODULES.add(new ModuleEntry(
                 "FULLBRIGHT",
                 Category.VISUAL,
                 () -> FullbrightModule.enabled,
@@ -117,6 +126,14 @@ public class ModuleRegistry {
                 Category.VISUAL,
                 () -> MobileUtilClient.zoomActive,
                 client -> MobileUtilClient.zoomActive = !MobileUtilClient.zoomActive,
+                List::of
+        ));
+
+        MODULES.add(new ModuleEntry(
+                "TARGETHUD",
+                Category.VISUAL,
+                () -> TargetHudRenderer.enabled,
+                TargetHudRenderer::toggle,
                 List::of
         ));
     }
