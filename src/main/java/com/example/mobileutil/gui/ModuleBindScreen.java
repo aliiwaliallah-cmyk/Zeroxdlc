@@ -1,183 +1,164 @@
 package com.example.mobileutil.gui;
 
 import com.example.mobileutil.keybind.KeybindManager;
-import com.example.mobileutil.module.ModuleRegistry;
-import com.example.mobileutil.module.ModuleRegistry.Category;
-import com.example.mobileutil.module.ModuleRegistry.ModuleEntry;
-import com.example.mobileutil.module.ModuleRegistry.SettingItem;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-
 public class ModuleBindScreen extends Screen {
 
-    private static final int ROW_H = 22;
-    private static final int SUB_H = 18;
-    private static final int GAP = 4;
+    private final Screen parent;
+    private final String moduleName;
+    private boolean listeningForKey = false;
 
-    private final Set<String> expandedModules = new HashSet<>();
-    private float openProgress = 0.0f;
-
-    public ModuleBindScreen() {
-        super(Text.literal("Utility Menu"));
-        ModuleRegistry.init();
+    public ModuleBindScreen(Screen parent, String moduleName) {
+        super(Text.literal("Bind: " + (moduleName != null ? moduleName : "Module")));
+        this.parent = parent;
+        this.moduleName = moduleName != null ? moduleName : "Unknown";
     }
 
-    @Override
-    protected void init() {
-        this.openProgress = 0.0f;
-    }
-
-    @Override
-    public void tick() {
-        super.tick();
-        if (openProgress < 1.0f) {
-            openProgress = Math.min(1.0f, openProgress + 0.18f);
+    private String getCurrentBindLabel() {
+        try {
+            var bind = KeybindManager.getBind(this.moduleName);
+            if (bind != null && bind.getDisplayName() != null && !bind.getDisplayName().isEmpty()) {
+                return bind.getDisplayName();
+            }
+        } catch (Exception ignored) {
         }
+        return "NONE";
     }
 
-    private float getEasedProgress(float delta) {
-        float live = Math.min(1.0f, openProgress + (openProgress < 1.0f ? delta * 0.18f : 0.0f));
-        float inv = 1.0f - live;
-        return 1.0f - (inv * inv * inv);
+    @Override
+    public boolean shouldPause() {
+        return false;
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        float eased = getEasedProgress(delta);
-        int yShift = (int) ((1.0f - eased) * 18);
+        if (context == null || this.textRenderer == null) return;
 
-        this.renderBackground(context, mouseX, mouseY, delta);
+        context.fill(0, 0, this.width, this.height, 0x99000000);
 
+        int boxW = Math.min(this.width - 32, 260);
+        int boxH = Math.min(this.height - 32, 150);
+        int boxX = (this.width - boxW) / 2;
+        int boxY = (this.height - boxH) / 2;
+
+        // الإطار والخلفية
+        context.fill(boxX, boxY, boxX + boxW, boxY + boxH, 0xEE14171F);
+        context.drawBorder(boxX, boxY, boxW, boxH, 0xFF3A7BD5);
+
+        // العنوان
         context.drawCenteredTextWithShadow(
                 this.textRenderer,
-                Text.literal("LMB: Toggle | RMB: Settings Below | MMB: Bind"),
-                this.width / 2,
-                14 - yShift,
+                Text.literal("Keybind: " + this.moduleName),
+                boxX + boxW / 2,
+                boxY + 14,
                 0xFFFFFF
         );
 
-        int colWidth = 148;
-        int colGap = (int) (4 + eased * 6);
-        Category[] categories = Category.values();
-        int totalWidth = categories.length * colWidth + (categories.length - 1) * colGap;
-        int startX = (this.width - totalWidth) / 2;
-        int topY = 36 + yShift;
+        // عرض الزر الحالي بأمان بدون NullPointerException
+        String statusText = this.listeningForKey
+                ? "Listening for key/click..."
+                : "Current Bind: " + getCurrentBindLabel();
 
-        for (int c = 0; c < categories.length; c++) {
-            Category cat = categories[c];
-            int x = startX + c * (colWidth + colGap);
-            int y = topY;
+        context.drawCenteredTextWithShadow(
+                this.textRenderer,
+                Text.literal(statusText),
+                boxX + boxW / 2,
+                boxY + 42,
+                this.listeningForKey ? 0x68D391 : 0xA0AEC0
+        );
 
-            context.fill(x, y, x + colWidth, y + 18, 0xCC1565C0);
-            context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(cat.displayName), x + colWidth / 2, y + 5, 0xFFFFFF);
-            y += 22;
+        // زر التعيين / الاستماع
+        int btnX = boxX + 20;
+        int btnW = boxW - 40;
+        int setBtnY = boxY + 66;
+        int btnH = 22;
 
-            List<ModuleEntry> mods = ModuleRegistry.byCategory(cat);
-            for (ModuleEntry mod : mods) {
-                boolean hovered = mouseX >= x && mouseX <= x + colWidth && mouseY >= y && mouseY <= y + ROW_H;
-                boolean listeningThis = mod.id.equals(KeybindManager.getListeningFeature());
-                boolean isExpanded = expandedModules.contains(mod.id);
+        context.fill(btnX, setBtnY, btnX + btnW, setBtnY + btnH, this.listeningForKey ? 0xFF2F855A : 0xFF2B6CB0);
+        context.drawBorder(btnX, setBtnY, btnW, btnH, 0xFF63B3ED);
+        context.drawCenteredTextWithShadow(
+                this.textRenderer,
+                Text.literal(this.listeningForKey ? "Cancel" : "Set Bind"),
+                btnX + btnW / 2,
+                setBtnY + 7,
+                0xFFFFFF
+        );
 
-                int bgColor = listeningThis
-                        ? 0xCC2E7D32
-                        : (mod.isEnabled() ? (hovered ? 0xCC388E3C : 0xCC1B5E20) : (hovered ? 0xCC424242 : 0xCC1E1E1E));
+        // زر مسح الربط والرجوع
+        int clearBtnY = boxY + 94;
+        context.fill(btnX, clearBtnY, btnX + (btnW / 2) - 4, clearBtnY + 22, 0xFF742A2A);
+        context.drawBorder(btnX, clearBtnY, (btnW / 2) - 4, 22, 0xFFFC8181);
+        context.drawCenteredTextWithShadow(
+                this.textRenderer,
+                Text.literal("Clear"),
+                btnX + ((btnW / 2) - 4) / 2,
+                clearBtnY + 7,
+                0xFFFFFF
+        );
 
-                context.fill(x, y, x + colWidth, y + ROW_H, bgColor);
-
-                String bindLabel = listeningThis
-                        ? "..."
-                        : "[" + KeybindManager.getBind(mod.id).getDisplayName() + "]";
-
-                String titleText = mod.id + (mod.getSettings().isEmpty() ? "" : (isExpanded ? " v" : " >"));
-                context.drawTextWithShadow(this.textRenderer, Text.literal(titleText), x + 5, y + 7, 0xFFFFFF);
-                context.drawTextWithShadow(this.textRenderer, Text.literal(bindLabel), x + colWidth - 46, y + 7, 0xFFD54F);
-
-                y += ROW_H + GAP;
-
-                if (isExpanded) {
-                    List<SettingItem> settings = mod.getSettings();
-                    for (SettingItem setting : settings) {
-                        boolean subHovered = mouseX >= x + 4 && mouseX <= x + colWidth && mouseY >= y && mouseY <= y + SUB_H;
-                        int subBg = subHovered ? 0xCC3A3A3A : 0xCC141414;
-
-                        context.fill(x + 4, y, x + colWidth, y + SUB_H, subBg);
-                        context.fill(x + 4, y, x + 6, y + SUB_H, 0xFF64B5F6);
-                        context.drawTextWithShadow(this.textRenderer, Text.literal(setting.label), x + 10, y + 5, 0xE0E0E0);
-
-                        y += SUB_H + 2;
-                    }
-                    y += 2;
-                }
-            }
-        }
+        int backBtnX = btnX + (btnW / 2) + 4;
+        int backBtnW = (btnW / 2) - 4;
+        context.fill(backBtnX, clearBtnY, backBtnX + backBtnW, clearBtnY + 22, 0xFF2D3748);
+        context.drawBorder(backBtnX, clearBtnY, backBtnW, 22, 0xFF718096);
+        context.drawCenteredTextWithShadow(
+                this.textRenderer,
+                Text.literal("Back"),
+                backBtnX + backBtnW / 2,
+                clearBtnY + 7,
+                0xFFFFFF
+        );
 
         super.render(context, mouseX, mouseY, delta);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (KeybindManager.isListening()) {
-            return KeybindManager.handleMousePress(button);
+        int boxW = Math.min(this.width - 32, 260);
+        int boxH = Math.min(this.height - 32, 150);
+        int boxX = (this.width - boxW) / 2;
+        int boxY = (this.height - boxH) / 2;
+
+        int btnX = boxX + 20;
+        int btnW = boxW - 40;
+        int setBtnY = boxY + 66;
+        int clearBtnY = boxY + 94;
+        int btnH = 22;
+
+        // إذا كان بوضع الاستماع وضغط زر ماوس
+        if (this.listeningForKey) {
+            try {
+                KeybindManager.setMouseBind(this.moduleName, button);
+            } catch (Exception ignored) {
+            }
+            this.listeningForKey = false;
+            return true;
         }
 
-        MinecraftClient client = MinecraftClient.getInstance();
-        int colWidth = 148;
-        int colGap = 10;
-        Category[] categories = Category.values();
-        int totalWidth = categories.length * colWidth + (categories.length - 1) * colGap;
-        int startX = (this.width - totalWidth) / 2;
-        int topY = 36;
+        if (button == 0) {
+            // زر Set Bind / Cancel
+            if (mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= setBtnY && mouseY <= setBtnY + btnH) {
+                this.listeningForKey = !this.listeningForKey;
+                return true;
+            }
 
-        for (int c = 0; c < categories.length; c++) {
-            Category cat = categories[c];
-            int x = startX + c * (colWidth + colGap);
-            int y = topY + 22;
-
-            List<ModuleEntry> mods = ModuleRegistry.byCategory(cat);
-            for (ModuleEntry mod : mods) {
-                if (mouseX >= x && mouseX <= x + colWidth && mouseY >= y && mouseY <= y + ROW_H) {
-                    if (button == 0) {
-                        mod.toggle(client);
-                        return true;
-                    } else if (button == 1) {
-                        if (!mod.getSettings().isEmpty()) {
-                            if (expandedModules.contains(mod.id)) {
-                                expandedModules.remove(mod.id);
-                            } else {
-                                expandedModules.add(mod.id);
-                            }
-                        }
-                        return true;
-                    } else if (button == 2) {
-                        KeybindManager.startListening(mod.id);
-                        return true;
-                    }
+            // زر Clear
+            int clearW = (btnW / 2) - 4;
+            if (mouseX >= btnX && mouseX <= btnX + clearW && mouseY >= clearBtnY && mouseY <= clearBtnY + btnH) {
+                try {
+                    KeybindManager.clearBind(this.moduleName);
+                } catch (Exception ignored) {
                 }
+                return true;
+            }
 
-                y += ROW_H + GAP;
-
-                if (expandedModules.contains(mod.id)) {
-                    List<SettingItem> settings = mod.getSettings();
-                    for (SettingItem setting : settings) {
-                        if (mouseX >= x + 4 && mouseX <= x + colWidth && mouseY >= y && mouseY <= y + SUB_H) {
-                            if (button == 0 && setting.onLeftAdjust != null) {
-                                setting.onLeftAdjust.run();
-                                return true;
-                            } else if (button == 1 && setting.onRightAdjust != null) {
-                                setting.onRightAdjust.run();
-                                return true;
-                            }
-                        }
-                        y += SUB_H + 2;
-                    }
-                    y += 2;
-                }
+            // زر Back
+            int backX = btnX + (btnW / 2) + 4;
+            int backW = (btnW / 2) - 4;
+            if (mouseX >= backX && mouseX <= backX + backW && mouseY >= clearBtnY && mouseY <= clearBtnY + btnH) {
+                closeScreen();
+                return true;
             }
         }
 
@@ -186,14 +167,26 @@ public class ModuleBindScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (KeybindManager.isListening()) {
-            return KeybindManager.handleKeyPress(keyCode);
+        if (this.listeningForKey) {
+            try {
+                KeybindManager.setKeyBind(this.moduleName, keyCode, scanCode);
+            } catch (Exception ignored) {
+            }
+            this.listeningForKey = false;
+            return true;
         }
+
+        if (keyCode == 256) { // ESC
+            closeScreen();
+            return true;
+        }
+
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
-    @Override
-    public boolean shouldPause() {
-        return false;
+    private void closeScreen() {
+        if (this.client != null) {
+            this.client.setScreen(this.parent);
+        }
     }
 }
