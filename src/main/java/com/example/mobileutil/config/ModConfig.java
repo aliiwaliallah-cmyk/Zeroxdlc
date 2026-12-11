@@ -3,8 +3,10 @@ package com.example.mobileutil.config;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.util.math.MathHelper;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -12,7 +14,19 @@ public class ModConfig {
 
     public enum SpeedMode {
         GRIM_ENTITY,
-        VANILLA
+        VANILLA,
+        NCP
+    }
+
+    public enum KillAuraMode {
+        LEGIT,
+        HVH
+    }
+
+    public enum FlyMode {
+        VANILLA,
+        GRIM,
+        VULCAN
     }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -20,18 +34,35 @@ public class ModConfig {
             .getConfigDir()
             .resolve("mobileutil.json");
 
+    private static ModConfig instance;
+
     // KillAura settings
-    public double kaRange = 3.8;
-    public float kaMaxAngle = 85.0f;
+    public KillAuraMode kaMode = KillAuraMode.LEGIT;
+    public double kaRange = 3.6;
+    public float kaMaxAngle = 75.0f;
     public boolean kaServerLook = true;
     public int kaExtraDelayTicks = 1;
 
     // Speed settings
     public SpeedMode speedMode = SpeedMode.GRIM_ENTITY;
-    public double grimEntityBoost = 0.08;
+    public double grimEntityBoost = 0.06;
     public double vanillaSpeedMultiplier = 1.25;
+    public double ncpSpeedBoost = 0.08;
 
-    private static ModConfig instance;
+    // AutoGapple (tied to HVH)
+    public boolean autoGappleEnabled = false;
+    public float autoGappleHealth = 12.0f;
+
+    // Fly settings
+    public FlyMode flyMode = FlyMode.GRIM;
+    public double flySpeed = 0.65;
+
+    // Backtrack settings
+    public int backtrackDelayMs = 90;
+    public double backtrackMaxRange = 6.0;
+
+    // UltraBounce settings
+    public double ultraBounceMotionY = 0.92;
 
     public static ModConfig get() {
         if (instance == null) {
@@ -43,42 +74,47 @@ public class ModConfig {
     public static ModConfig load() {
         if (Files.exists(CONFIG_PATH)) {
             try {
-                String json = Files.readString(CONFIG_PATH);
+                String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
                 ModConfig loaded = GSON.fromJson(json, ModConfig.class);
                 if (loaded != null) {
                     loaded.sanitize();
+                    loaded.save();
                     return loaded;
                 }
             } catch (IOException ignored) {
             }
         }
-        ModConfig cfg = new ModConfig();
-        cfg.sanitize();
-        cfg.save();
-        return cfg;
+        ModConfig fresh = new ModConfig();
+        fresh.sanitize();
+        fresh.save();
+        return fresh;
     }
 
     public void save() {
-        sanitize();
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
-            Files.writeString(CONFIG_PATH, GSON.toJson(this));
+            Files.writeString(CONFIG_PATH, GSON.toJson(this), StandardCharsets.UTF_8);
         } catch (IOException ignored) {
         }
     }
 
     public void sanitize() {
-        kaRange = clamp(kaRange, 2.5, 6.0);
-        kaMaxAngle = (float) clamp(kaMaxAngle, 15.0, 180.0);
-        kaExtraDelayTicks = (int) clamp(kaExtraDelayTicks, 0, 8);
-        grimEntityBoost = clamp(grimEntityBoost, 0.01, 0.25);
-        vanillaSpeedMultiplier = clamp(vanillaSpeedMultiplier, 0.8, 2.5);
-        if (speedMode == null) {
-            speedMode = SpeedMode.GRIM_ENTITY;
-        }
-    }
+        if (kaMode == null) kaMode = KillAuraMode.LEGIT;
+        if (speedMode == null) speedMode = SpeedMode.GRIM_ENTITY;
+        if (flyMode == null) flyMode = FlyMode.GRIM;
 
-    private static double clamp(double val, double min, double max) {
-        return Math.max(min, Math.min(max, val));
+        kaRange = MathHelper.clamp(kaRange, 2.5, 6.0);
+        kaMaxAngle = MathHelper.clamp(kaMaxAngle, 15.0f, 180.0f);
+        kaExtraDelayTicks = MathHelper.clamp(kaExtraDelayTicks, 0, 10);
+
+        grimEntityBoost = MathHelper.clamp(grimEntityBoost, 0.0, 0.25);
+        vanillaSpeedMultiplier = MathHelper.clamp(vanillaSpeedMultiplier, 1.0, 2.5);
+        ncpSpeedBoost = MathHelper.clamp(ncpSpeedBoost, 0.0, 0.30);
+
+        autoGappleHealth = MathHelper.clamp(autoGappleHealth, 2.0f, 19.0f);
+        flySpeed = MathHelper.clamp(flySpeed, 0.2, 2.5);
+        backtrackDelayMs = MathHelper.clamp(backtrackDelayMs, 20, 300);
+        backtrackMaxRange = MathHelper.clamp(backtrackMaxRange, 3.0, 10.0);
+        ultraBounceMotionY = MathHelper.clamp(ultraBounceMotionY, 0.45, 1.60);
     }
 }
