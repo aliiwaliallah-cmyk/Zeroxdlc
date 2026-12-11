@@ -21,6 +21,7 @@ public class ModuleBindScreen extends Screen {
     private static final int GAP = 4;
 
     private final Set<String> expandedModules = new HashSet<>();
+    private float openProgress = 0.0f;
 
     public ModuleBindScreen() {
         super(Text.literal("Utility Menu"));
@@ -28,30 +29,51 @@ public class ModuleBindScreen extends Screen {
     }
 
     @Override
+    protected void init() {
+        this.openProgress = 0.0f;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (openProgress < 1.0f) {
+            openProgress = Math.min(1.0f, openProgress + 0.18f);
+        }
+    }
+
+    private float getEasedProgress(float delta) {
+        float live = Math.min(1.0f, openProgress + (openProgress < 1.0f ? delta * 0.18f : 0.0f));
+        float inv = 1.0f - live;
+        return 1.0f - (inv * inv * inv);
+    }
+
+    @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        float eased = getEasedProgress(delta);
+        int yShift = (int) ((1.0f - eased) * 18);
+
         this.renderBackground(context, mouseX, mouseY, delta);
 
         context.drawCenteredTextWithShadow(
                 this.textRenderer,
                 Text.literal("LMB: Toggle | RMB: Settings Below | MMB: Bind"),
                 this.width / 2,
-                14,
+                14 - yShift,
                 0xFFFFFF
         );
 
         int colWidth = 148;
-        int colGap = 10;
+        int colGap = (int) (4 + eased * 6);
         Category[] categories = Category.values();
         int totalWidth = categories.length * colWidth + (categories.length - 1) * colGap;
         int startX = (this.width - totalWidth) / 2;
-        int topY = 36;
+        int topY = 36 + yShift;
 
         for (int c = 0; c < categories.length; c++) {
             Category cat = categories[c];
             int x = startX + c * (colWidth + colGap);
             int y = topY;
 
-            // عنوان الفئة (COMBAT / MOVEMENT / VISUAL)
             context.fill(x, y, x + colWidth, y + 18, 0xCC1565C0);
             context.drawCenteredTextWithShadow(this.textRenderer, Text.literal(cat.displayName), x + colWidth / 2, y + 5, 0xFFFFFF);
             y += 22;
@@ -78,7 +100,6 @@ public class ModuleBindScreen extends Screen {
 
                 y += ROW_H + GAP;
 
-                // عرض الإعدادات مباشرة أسفل الميزة إذا كانت مفتوحة بالكليك الأيمن
                 if (isExpanded) {
                     List<SettingItem> settings = mod.getSettings();
                     for (SettingItem setting : settings) {
