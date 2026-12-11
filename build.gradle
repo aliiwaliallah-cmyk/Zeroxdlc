@@ -1,7 +1,9 @@
 plugins {
-    id 'fabric-loom' version "${loom_version}"
+    id 'fabric-loom' version '1.9-SNAPSHOT' apply false
     id 'maven-publish'
 }
+
+apply plugin: 'fabric-loom'
 
 version = "1.0.0"
 group = "com.example"
