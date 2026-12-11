@@ -1,14 +1,14 @@
 package com.example.mobileutil.gui;
 
-import com.example.mobileutil.config.ModConfig;
+import com.example.mobileutil.util.SoundUtil;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.function.Consumer;
-import java.util.function.Function;
+import java.util.Map;
 
 public class ClickGuiScreen extends Screen {
 
@@ -28,16 +28,14 @@ public class ClickGuiScreen extends Screen {
     private static class ModuleEntry {
         final String name;
         final Category category;
-        final Function<ModConfig, Boolean> getter;
-        final Consumer<ModConfig> toggler;
 
-        ModuleEntry(String name, Category category, Function<ModConfig, Boolean> getter, Consumer<ModConfig> toggler) {
+        ModuleEntry(String name, Category category) {
             this.name = name;
             this.category = category;
-            this.getter = getter;
-            this.toggler = toggler;
         }
     }
+
+    private static final Map<String, Boolean> STATES = new LinkedHashMap<>();
 
     private Category selectedCategory = Category.COMBAT;
     private final List<ModuleEntry> modules = new ArrayList<>();
@@ -50,26 +48,35 @@ public class ClickGuiScreen extends Screen {
 
     private void initModules() {
         // Combat
-        modules.add(new ModuleEntry("KillAura", Category.COMBAT, c -> c.killauraEnabled, c -> c.killauraEnabled = !c.killauraEnabled));
-        modules.add(new ModuleEntry("Criticals", Category.COMBAT, c -> c.criticalsEnabled, c -> c.criticalsEnabled = !c.criticalsEnabled));
-        modules.add(new ModuleEntry("Velocity", Category.COMBAT, c -> c.velocityEnabled, c -> c.velocityEnabled = !c.velocityEnabled));
-        modules.add(new ModuleEntry("AutoArmor", Category.COMBAT, c -> c.autoArmorEnabled, c -> c.autoArmorEnabled = !c.autoArmorEnabled));
+        register("KillAura", Category.COMBAT);
+        register("Criticals", Category.COMBAT);
+        register("Velocity", Category.COMBAT);
+        register("AutoArmor", Category.COMBAT);
 
         // Movement
-        modules.add(new ModuleEntry("Sprint", Category.MOVEMENT, c -> c.sprintEnabled, c -> c.sprintEnabled = !c.sprintEnabled));
-        modules.add(new ModuleEntry("Step", Category.MOVEMENT, c -> c.stepEnabled, c -> c.stepEnabled = !c.stepEnabled));
-        modules.add(new ModuleEntry("SafeWalk", Category.MOVEMENT, c -> c.safeWalkEnabled, c -> c.safeWalkEnabled = !c.safeWalkEnabled));
-        modules.add(new ModuleEntry("FastPlace", Category.MOVEMENT, c -> c.fastPlaceEnabled, c -> c.fastPlaceEnabled = !c.fastPlaceEnabled));
+        register("Sprint", Category.MOVEMENT);
+        register("Step", Category.MOVEMENT);
+        register("SafeWalk", Category.MOVEMENT);
+        register("FastPlace", Category.MOVEMENT);
 
         // Visuals
-        modules.add(new ModuleEntry("Xray", Category.VISUALS, c -> c.xrayEnabled, c -> c.xrayEnabled = !c.xrayEnabled));
-        modules.add(new ModuleEntry("ESP", Category.VISUALS, c -> c.espEnabled, c -> c.espEnabled = !c.espEnabled));
-        modules.add(new ModuleEntry("Keystrokes", Category.VISUALS, c -> c.keystrokesEnabled, c -> c.keystrokesEnabled = !c.keystrokesEnabled));
-        modules.add(new ModuleEntry("ArmorHUD", Category.VISUALS, c -> c.armorHudEnabled, c -> c.armorHudEnabled = !c.armorHudEnabled));
+        register("Xray", Category.VISUALS);
+        register("ESP", Category.VISUALS);
+        register("Keystrokes", Category.VISUALS);
+        register("ArmorHUD", Category.VISUALS);
 
         // Player
-        modules.add(new ModuleEntry("AutoGapple", Category.PLAYER, c -> c.autoGappleEnabled, c -> c.autoGappleEnabled = !c.autoGappleEnabled));
-        modules.add(new ModuleEntry("AutoTotem", Category.PLAYER, c -> c.autoTotemEnabled, c -> c.autoTotemEnabled = !c.autoTotemEnabled));
+        register("AutoGapple", Category.PLAYER);
+        register("AutoTotem", Category.PLAYER);
+    }
+
+    private void register(String name, Category category) {
+        modules.add(new ModuleEntry(name, category));
+        STATES.putIfAbsent(name, false);
+    }
+
+    public static boolean isModuleEnabled(String name) {
+        return Boolean.TRUE.equals(STATES.get(name));
     }
 
     @Override
@@ -80,8 +87,6 @@ public class ClickGuiScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         if (context == null || this.textRenderer == null) return;
-
-        ModConfig cfg = ModConfig.get();
 
         context.fill(0, 0, this.width, this.height, 0x88000000);
 
@@ -125,14 +130,7 @@ public class ClickGuiScreen extends Screen {
         int y = listTop - scrollOffset;
         for (ModuleEntry mod : filtered) {
             if (y + rowHeight >= listTop && y <= listBottom) {
-                boolean on = false;
-                if (cfg != null) {
-                    try {
-                        Boolean v = mod.getter.apply(cfg);
-                        on = v != null && v;
-                    } catch (Exception ignored) {
-                    }
-                }
+                boolean on = isModuleEnabled(mod.name);
 
                 int rowBg = on ? 0xFF1F4E3D : 0xFF232938;
                 int border = on ? 0xFF38A169 : 0xFF363E52;
@@ -157,7 +155,6 @@ public class ClickGuiScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
-            ModConfig cfg = ModConfig.get();
             int panelWidth = Math.min(this.width - 24, 340);
             int panelHeight = Math.min(this.height - 24, 230);
             int panelX = (this.width - panelWidth) / 2;
@@ -194,13 +191,9 @@ public class ClickGuiScreen extends Screen {
                 if (y + rowHeight >= listTop && y <= listBottom) {
                     if (mouseX >= panelX + 10 && mouseX <= panelX + panelWidth - 10
                             && mouseY >= y && mouseY <= y + rowHeight) {
-                        if (cfg != null) {
-                            try {
-                                mod.toggler.accept(cfg);
-                                cfg.save();
-                            } catch (Exception ignored) {
-                            }
-                        }
+                        boolean newState = !isModuleEnabled(mod.name);
+                        STATES.put(mod.name, newState);
+                        SoundUtil.playToggleSound(newState);
                         return true;
                     }
                 }
