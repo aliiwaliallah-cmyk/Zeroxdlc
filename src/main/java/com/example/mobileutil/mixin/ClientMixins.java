@@ -2,8 +2,8 @@ package com.example.mobileutil.mixin;
 
 import com.example.mobileutil.MobileUtilClient;
 import com.example.mobileutil.module.XrayModule;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.render.GameRenderer;
+import net.minecraft.block.AbstractBlock;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.BlockView;
@@ -14,34 +14,23 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 public class ClientMixins {
 
-    @Mixin(net.minecraft.block.Block.class)
-    public static class XrayBlockMixin {
-        @Inject(method = "shouldDrawSide", at = @At("HEAD"), cancellable = true)
-        private static void onShouldDrawSide(
-                BlockState state,
-                BlockView world,
-                BlockPos pos,
-                Direction side,
-                BlockPos otherPos,
-                CallbackInfoReturnable<Boolean> cir
-        ) {
+    @Mixin(AbstractBlock.AbstractBlockState.class)
+    public static class XrayStateMixin {
+        @Inject(method = "isOpaque", at = @At("HEAD"), cancellable = true)
+        private void onIsOpaque(CallbackInfoReturnable<Boolean> cir) {
             if (XrayModule.enabled) {
-                cir.setReturnValue(XrayModule.isTargetBlock(state.getBlock()));
+                AbstractBlock.AbstractBlockState self = (AbstractBlock.AbstractBlockState) (Object) this;
+                cir.setReturnValue(XrayModule.isTargetBlock(self.getBlock()));
             }
         }
     }
 
-    @Mixin(GameRenderer.class)
-    public static class ZoomFovMixin {
-        @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
-        private void onGetFov(
-                net.minecraft.client.render.Camera camera,
-                float tickDelta,
-                boolean changingFov,
-                CallbackInfoReturnable<Float> cir
-        ) {
+    @Mixin(AbstractClientPlayerEntity.class)
+    public static class ZoomMultiplierMixin {
+        @Inject(method = "getFovMultiplier", at = @At("RETURN"), cancellable = true)
+        private void onGetFovMultiplier(boolean firstPerson, float fovEffectScale, CallbackInfoReturnable<Float> cir) {
             if (MobileUtilClient.zoomActive) {
-                cir.setReturnValue(cir.getReturnValue() * 0.35f);
+                cir.setReturnValue(cir.getReturnValue() * 0.25f);
             }
         }
     }
