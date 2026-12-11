@@ -1,15 +1,22 @@
 package com.example.mobileutil;
 
 import com.example.mobileutil.config.ModConfig;
+import com.example.mobileutil.gui.ArrayListWatermarkRenderer;
 import com.example.mobileutil.gui.ModuleBindScreen;
 import com.example.mobileutil.gui.NotificationManager;
 import com.example.mobileutil.gui.TargetHudRenderer;
 import com.example.mobileutil.keybind.KeybindManager;
+import com.example.mobileutil.module.AutoGappleModule;
+import com.example.mobileutil.module.BacktrackModule;
+import com.example.mobileutil.module.FlyModule;
 import com.example.mobileutil.module.FullbrightModule;
+import com.example.mobileutil.module.GlideModule;
 import com.example.mobileutil.module.KillauraModule;
 import com.example.mobileutil.module.ModuleRegistry;
+import com.example.mobileutil.module.NoFallModule;
 import com.example.mobileutil.module.ScaffoldModule;
 import com.example.mobileutil.module.SpeedModule;
+import com.example.mobileutil.module.UltraBounceModule;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -17,7 +24,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.HashMap;
@@ -48,14 +54,7 @@ public class MobileUtilClient implements ClientModInitializer {
             MinecraftClient client = MinecraftClient.getInstance();
             if (client.player == null || client.options.hudHidden) return;
 
-            int fps = client.getCurrentFps();
-            double x = client.player.getX();
-            double y = client.player.getY();
-            double z = client.player.getZ();
-
-            String hudText = String.format("FPS: %d | XYZ: %.1f, %.1f, %.1f", fps, x, y, z);
-            drawContext.drawTextWithShadow(client.textRenderer, Text.literal(hudText), 8, 8, 0xFFFFFF);
-
+            ArrayListWatermarkRenderer.render(drawContext, client);
             TargetHudRenderer.render(drawContext, client);
             NotificationManager.render(drawContext, client);
         });
@@ -97,7 +96,13 @@ public class MobileUtilClient implements ClientModInitializer {
         }
 
         ScaffoldModule.tick(client);
-        KillauraModule.tick(client);
+        NoFallModule.tick(client);
+        GlideModule.tick(client);
+        FlyModule.tick(client);
         SpeedModule.tick(client);
+        UltraBounceModule.tick(client);
+        BacktrackModule.tick(client);
+        KillauraModule.tick(client);
+        AutoGappleModule.tick(client);
     }
 }
