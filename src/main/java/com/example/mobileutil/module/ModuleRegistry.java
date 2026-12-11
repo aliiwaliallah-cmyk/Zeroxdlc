@@ -1,11 +1,16 @@
 package com.example.mobileutil.module;
 
+import com.example.mobileutil.MobileUtilClient;
 import com.example.mobileutil.config.ModConfig;
+import com.example.mobileutil.gui.NotificationManager;
 import net.minecraft.client.MinecraftClient;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public class ModuleRegistry {
 
@@ -36,16 +41,16 @@ public class ModuleRegistry {
     public static class ModuleEntry {
         public final String id;
         public final Category category;
-        public final java.util.function.BooleanSupplier enabledSupplier;
-        public final java.util.function.Consumer<MinecraftClient> toggleAction;
-        public final java.util.function.Supplier<List<SettingItem>> settingsSupplier;
+        public final BooleanSupplier enabledSupplier;
+        public final Consumer<MinecraftClient> toggleAction;
+        public final Supplier<List<SettingItem>> settingsSupplier;
 
         public ModuleEntry(
                 String id,
                 Category category,
-                java.util.function.BooleanSupplier enabledSupplier,
-                java.util.function.Consumer<MinecraftClient> toggleAction,
-                java.util.function.Supplier<List<SettingItem>> settingsSupplier
+                BooleanSupplier enabledSupplier,
+                Consumer<MinecraftClient> toggleAction,
+                Supplier<List<SettingItem>> settingsSupplier
         ) {
             this.id = id;
             this.category = category;
@@ -60,6 +65,7 @@ public class ModuleRegistry {
 
         public void toggle(MinecraftClient client) {
             toggleAction.accept(client);
+            NotificationManager.push(this.id, this.isEnabled());
         }
 
         public List<SettingItem> getSettings() {
@@ -109,8 +115,8 @@ public class ModuleRegistry {
         MODULES.add(new ModuleEntry(
                 "ZOOM",
                 Category.VISUAL,
-                () -> com.example.mobileutil.MobileUtilClient.zoomActive,
-                client -> com.example.mobileutil.MobileUtilClient.zoomActive = !com.example.mobileutil.MobileUtilClient.zoomActive,
+                () -> MobileUtilClient.zoomActive,
+                client -> MobileUtilClient.zoomActive = !MobileUtilClient.zoomActive,
                 List::of
         ));
     }
