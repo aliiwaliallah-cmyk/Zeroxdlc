@@ -2,20 +2,35 @@ package com.example.mobileutil.gui;
 
 import com.example.mobileutil.keybind.KeybindManager;
 import com.example.mobileutil.module.FullbrightModule;
+import com.example.mobileutil.module.KillauraModule;
+import com.example.mobileutil.module.SpeedModule;
 import com.example.mobileutil.module.XrayModule;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
 import java.util.List;
 
 public class ModuleBindScreen extends Screen {
 
-    private static final List<String> FEATURES = List.of("FULLBRIGHT", "XRAY", "ZOOM");
+    private static final List<String> FEATURES = List.of("FULLBRIGHT", "XRAY", "ZOOM", "KILLAURA", "SPEED");
 
     public ModuleBindScreen() {
         super(Text.literal("Utility Bind Menu"));
+    }
+
+    @Override
+    protected void init() {
+        this.addDrawableChild(ButtonWidget.builder(
+                Text.literal("Open Config"),
+                btn -> {
+                    if (this.client != null) {
+                        this.client.setScreen(new ConfigScreen(this));
+                    }
+                }
+        ).dimensions(this.width / 2 - 60, this.height - 32, 120, 20).build());
     }
 
     @Override
@@ -102,6 +117,10 @@ public class ModuleBindScreen extends Screen {
             XrayModule.toggle(client);
         } else if ("FULLBRIGHT".equals(feature)) {
             FullbrightModule.toggle(client);
+        } else if ("KILLAURA".equals(feature)) {
+            KillauraModule.toggle(client);
+        } else if ("SPEED".equals(feature)) {
+            SpeedModule.toggle(client);
         }
     }
 
