@@ -1,7 +1,7 @@
 package com.example.mobileutil.gui;
 
-import com.example.mobileutil.MobileUtilClient;
 import com.example.mobileutil.keybind.KeybindManager;
+import com.example.mobileutil.module.FullbrightModule;
 import com.example.mobileutil.module.XrayModule;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -101,7 +101,7 @@ public class ModuleBindScreen extends Screen {
         if ("XRAY".equals(feature)) {
             XrayModule.toggle(client);
         } else if ("FULLBRIGHT".equals(feature)) {
-            MobileUtilClient.fullbrightEnabled = !MobileUtilClient.fullbrightEnabled;
+            FullbrightModule.toggle(client);
         }
     }
 
