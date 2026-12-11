@@ -1,134 +1,369 @@
-package com.example.mobileutil.gui;
+package com.example.mobileutil.module;
 
+import com.example.mobileutil.MobileUtilClient;
+import com.example.mobileutil.config.ModConfig;
+import com.example.mobileutil.gui.NotificationManager;
+import com.example.mobileutil.gui.TargetHudRenderer;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.PlayerSkinDrawer;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.client.util.DefaultSkinHelper;
-import net.minecraft.client.util.SkinTextures;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.text.Text;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
-public class TargetHudRenderer {
+public class ModuleRegistry {
 
-    public static boolean enabled = true;
+    public enum Category {
+        COMBAT("COMBAT"),
+        MOVEMENT("MOVEMENT"),
+        VISUAL("VISUAL");
 
-    private static PlayerEntity currentTarget = null;
-    private static int visibleTicks = 0;
+        public final String displayName;
 
-    public static void toggle(MinecraftClient client) {
-        enabled = !enabled;
-        if (!enabled) {
-            currentTarget = null;
-            visibleTicks = 0;
-        }
-        if (client != null && client.player != null) {
-            client.player.sendMessage(
-                    Text.literal("TargetHUD: " + (enabled ? "ON" : "OFF")),
-                    true
-            );
+        Category(String displayName) {
+            this.displayName = displayName;
         }
     }
 
-    public static void setTarget(PlayerEntity player) {
-        if (player != null && player.isAlive() && !player.isRemoved()) {
-            currentTarget = player;
-            visibleTicks = 80;
+    public static class SettingItem {
+        public final String label;
+        public final Runnable onLeftAdjust;
+        public final Runnable onRightAdjust;
+
+        public SettingItem(String label, Runnable onLeftAdjust, Runnable onRightAdjust) {
+            this.label = label;
+            this.onLeftAdjust = onLeftAdjust;
+            this.onRightAdjust = onRightAdjust;
         }
     }
 
-    public static void tick(MinecraftClient client) {
-        if (!enabled || client == null || client.player == null || client.world == null) {
-            currentTarget = null;
-            visibleTicks = 0;
-            return;
+    public static class ModuleEntry {
+        public final String id;
+        public final Category category;
+        public final BooleanSupplier enabledSupplier;
+        public final Consumer<MinecraftClient> toggleAction;
+        public final Supplier<List<SettingItem>> settingsSupplier;
+
+        public ModuleEntry(
+                String id,
+                Category category,
+                BooleanSupplier enabledSupplier,
+                Consumer<MinecraftClient> toggleAction,
+                Supplier<List<SettingItem>> settingsSupplier
+        ) {
+            this.id = id;
+            this.category = category;
+            this.enabledSupplier = enabledSupplier;
+            this.toggleAction = toggleAction;
+            this.settingsSupplier = settingsSupplier;
         }
 
-        if (currentTarget == null || !currentTarget.isAlive() || currentTarget.isRemoved() || currentTarget.distanceTo(client.player) > 8.0) {
-            if (client.targetedEntity instanceof PlayerEntity lookedPlayer && lookedPlayer != client.player) {
-                currentTarget = lookedPlayer;
-                visibleTicks = 50;
+        public boolean isEnabled() {
+            return enabledSupplier.getAsBoolean();
+        }
+
+        public void toggle(MinecraftClient client) {
+            toggleAction.accept(client);
+            NotificationManager.push(this.id, this.isEnabled());
+        }
+
+        public List<SettingItem> getSettings() {
+            return settingsSupplier.get();
+        }
+    }
+
+    private static final List<ModuleEntry> MODULES = new ArrayList<>();
+    private static boolean initialized = false;
+
+    public static void init() {
+        if (initialized) return;
+        initialized = true;
+
+        MODULES.add(new ModuleEntry(
+                "KILLAURA",
+                Category.COMBAT,
+                () -> KillauraModule.enabled,
+                KillauraModule::toggle,
+                ModuleRegistry::buildKillauraSettings
+        ));
+
+        MODULES.add(new ModuleEntry(
+                "AUTOGAPPLE",
+                Category.COMBAT,
+                () -> AutoGappleModule.enabled,
+                AutoGappleModule::toggle,
+                ModuleRegistry::buildAutoGappleSettings
+        ));
+
+        MODULES.add(new ModuleEntry(
+                "BACKTRACK",
+                Category.COMBAT,
+                () -> BacktrackModule.enabled,
+                BacktrackModule::toggle,
+                ModuleRegistry::buildBacktrackSettings
+        ));
+
+        MODULES.add(new ModuleEntry(
+                "SPEED",
+                Category.MOVEMENT,
+                () -> SpeedModule.enabled,
+                SpeedModule::toggle,
+                ModuleRegistry::buildSpeedSettings
+        ));
+
+        MODULES.add(new ModuleEntry(
+                "SCAFFOLD",
+                Category.MOVEMENT,
+                () -> ScaffoldModule.enabled,
+                ScaffoldModule::toggle,
+                List::of
+        ));
+
+        MODULES.add(new ModuleEntry(
+                "NOFALL",
+                Category.MOVEMENT,
+                () -> NoFallModule.enabled,
+                NoFallModule::toggle,
+                List::of
+        ));
+
+        MODULES.add(new ModuleEntry(
+                "GLIDE",
+                Category.MOVEMENT,
+                () -> GlideModule.enabled,
+                GlideModule::toggle,
+                List::of
+        ));
+
+        MODULES.add(new ModuleEntry(
+                "FLY",
+                Category.MOVEMENT,
+                () -> FlyModule.enabled,
+                FlyModule::toggle,
+                ModuleRegistry::buildFlySettings
+        ));
+
+        MODULES.add(new ModuleEntry(
+                "ULTRABOUNCE",
+                Category.MOVEMENT,
+                () -> UltraBounceModule.enabled,
+                UltraBounceModule::toggle,
+                ModuleRegistry::buildUltraBounceSettings
+        ));
+
+        MODULES.add(new ModuleEntry(
+                "FULLBRIGHT",
+                Category.VISUAL,
+                () -> FullbrightModule.enabled,
+                FullbrightModule::toggle,
+                List::of
+        ));
+
+        MODULES.add(new ModuleEntry(
+                "XRAY",
+                Category.VISUAL,
+                () -> XrayModule.enabled,
+                XrayModule::toggle,
+                List::of
+        ));
+
+        MODULES.add(new ModuleEntry(
+                "ZOOM",
+                Category.VISUAL,
+                () -> MobileUtilClient.zoomActive,
+                client -> MobileUtilClient.zoomActive = !MobileUtilClient.zoomActive,
+                List::of
+        ));
+
+        MODULES.add(new ModuleEntry(
+                "TARGETHUD",
+                Category.VISUAL,
+                () -> TargetHudRenderer.enabled,
+                TargetHudRenderer::toggle,
+                List::of
+        ));
+    }
+
+    public static List<ModuleEntry> getAll() {
+        init();
+        return MODULES;
+    }
+
+    public static List<ModuleEntry> byCategory(Category category) {
+        init();
+        List<ModuleEntry> result = new ArrayList<>();
+        for (ModuleEntry m : MODULES) {
+            if (m.category == category) {
+                result.add(m);
             }
         }
-
-        if (visibleTicks > 0) {
-            visibleTicks--;
-            if (visibleTicks == 0) {
-                currentTarget = null;
-            }
-        }
+        return result;
     }
 
-    public static void render(DrawContext context, MinecraftClient client) {
-        if (!enabled || currentTarget == null || visibleTicks <= 0 || client.textRenderer == null) {
-            return;
-        }
-
-        int screenW = client.getWindow().getScaledWidth();
-        int screenH = client.getWindow().getScaledHeight();
-
-        int boxW = 168;
-        int boxH = 44;
-        int x = screenW / 2 + 16;
-        int y = screenH / 2 - boxH / 2;
-
-        // خلفية وإطار أنيق
-        context.fill(x, y, x + boxW, y + boxH, 0xCC121216);
-        context.fill(x, y, x + boxW, y + 2, 0xFF64B5F6);
-
-        // سكن اللاعب
-        SkinTextures skinTextures = resolveSkinTextures(client, currentTarget);
-        int headSize = 28;
-        int headX = x + 8;
-        int headY = y + 8;
-        PlayerSkinDrawer.draw(context, skinTextures, headX, headY, headSize);
-
-        int infoX = headX + headSize + 8;
-        int infoW = boxW - (infoX - x) - 8;
-
-        // اسم اللاعب
-        String name = currentTarget.getName().getString();
-        if (name.length() > 14) {
-            name = name.substring(0, 14) + "...";
-        }
-        context.drawTextWithShadow(client.textRenderer, name, infoX, y + 6, 0xFFFFFF);
-
-        // الدم (Health)
-        float health = Math.max(0.0f, currentTarget.getHealth());
-        float maxHealth = Math.max(1.0f, currentTarget.getMaxHealth());
-        float hpRatio = Math.min(1.0f, health / maxHealth);
-
-        int hpBarY = y + 18;
-        int hpBarH = 6;
-        context.fill(infoX, hpBarY, infoX + infoW, hpBarY + hpBarH, 0xFF2B2B33);
-        int hpColor = hpRatio > 0.5f ? 0xFF2E7D32 : (hpRatio > 0.25f ? 0xFFF9A825 : 0xFFC62828);
-        context.fill(infoX, hpBarY, infoX + (int) (infoW * hpRatio), hpBarY + hpBarH, hpColor);
-
-        String hpText = String.format(Locale.US, "HP: %.1f / %.0f", health, maxHealth);
-        context.drawTextWithShadow(client.textRenderer, hpText, infoX, hpBarY + 8, 0xE0E0E0);
-
-        // الدروع (Armor)
-        int armor = currentTarget.getArmor();
-        float armorRatio = Math.min(1.0f, armor / 20.0f);
-        int armorBarY = y + 34;
-        int armorBarH = 4;
-        context.fill(infoX, armorBarY, infoX + infoW, armorBarY + armorBarH, 0xFF222834);
-        context.fill(infoX, armorBarY, infoX + (int) (infoW * armorRatio), armorBarY + armorBarH, 0xFF4FC3F7);
-    }
-
-    private static SkinTextures resolveSkinTextures(MinecraftClient client, PlayerEntity target) {
-        if (target instanceof AbstractClientPlayerEntity clientPlayer) {
-            return clientPlayer.getSkinTextures();
-        }
-        if (client.getNetworkHandler() != null) {
-            PlayerListEntry entry = client.getNetworkHandler().getPlayerListEntry(target.getUuid());
-            if (entry != null) {
-                return entry.getSkinTextures();
+    public static ModuleEntry findById(String id) {
+        for (ModuleEntry m : getAll()) {
+            if (m.id.equalsIgnoreCase(id)) {
+                return m;
             }
         }
-        return DefaultSkinHelper.getSkinTextures(target.getUuid());
+        return null;
+    }
+
+    private static List<SettingItem> buildKillauraSettings() {
+        ModConfig cfg = ModConfig.get();
+        List<SettingItem> list = new ArrayList<>();
+
+        list.add(new SettingItem(
+                "Mode: " + cfg.kaMode.name(),
+                () -> {
+                    ModConfig.KillAuraMode[] modes = ModConfig.KillAuraMode.values();
+                    cfg.kaMode = modes[(cfg.kaMode.ordinal() + modes.length - 1) % modes.length];
+                    cfg.sanitize();
+                    cfg.save();
+                },
+                () -> {
+                    ModConfig.KillAuraMode[] modes = ModConfig.KillAuraMode.values();
+                    cfg.kaMode = modes[(cfg.kaMode.ordinal() + 1) % modes.length];
+                    cfg.sanitize();
+                    cfg.save();
+                }
+        ));
+
+        list.add(new SettingItem(
+                String.format(Locale.US, "Range: %.1f", cfg.kaRange),
+                () -> { cfg.kaRange -= 0.2; cfg.sanitize(); cfg.save(); },
+                () -> { cfg.kaRange += 0.2; cfg.sanitize(); cfg.save(); }
+        ));
+
+        list.add(new SettingItem(
+                String.format(Locale.US, "Max Angle: %.0f°", cfg.kaMaxAngle),
+                () -> { cfg.kaMaxAngle -= 10f; cfg.sanitize(); cfg.save(); },
+                () -> { cfg.kaMaxAngle += 10f; cfg.sanitize(); cfg.save(); }
+        ));
+
+        list.add(new SettingItem(
+                "Server Look: " + (cfg.kaServerLook ? "ON" : "OFF"),
+                () -> { cfg.kaServerLook = !cfg.kaServerLook; cfg.save(); },
+                () -> { cfg.kaServerLook = !cfg.kaServerLook; cfg.save(); }
+        ));
+
+        list.add(new SettingItem(
+                "Delay Ticks: " + cfg.kaExtraDelayTicks,
+                () -> { cfg.kaExtraDelayTicks -= 1; cfg.sanitize(); cfg.save(); },
+                () -> { cfg.kaExtraDelayTicks += 1; cfg.sanitize(); cfg.save(); }
+        ));
+
+        return list;
+    }
+
+    private static List<SettingItem> buildAutoGappleSettings() {
+        ModConfig cfg = ModConfig.get();
+        List<SettingItem> list = new ArrayList<>();
+        String lockTag = KillauraModule.isHvhActive() ? "HVH OK" : "HVH REQ";
+        list.add(new SettingItem(
+                String.format(Locale.US, "Eat HP: %.1f (%s)", cfg.autoGappleHealth, lockTag),
+                () -> { cfg.autoGappleHealth -= 0.5f; cfg.sanitize(); cfg.save(); },
+                () -> { cfg.autoGappleHealth += 0.5f; cfg.sanitize(); cfg.save(); }
+        ));
+        return list;
+    }
+
+    private static List<SettingItem> buildBacktrackSettings() {
+        ModConfig cfg = ModConfig.get();
+        List<SettingItem> list = new ArrayList<>();
+        list.add(new SettingItem(
+                "Delay: " + cfg.backtrackDelayMs + "ms",
+                () -> { cfg.backtrackDelayMs -= 10; cfg.sanitize(); cfg.save(); },
+                () -> { cfg.backtrackDelayMs += 10; cfg.sanitize(); cfg.save(); }
+        ));
+        return list;
+    }
+
+    private static List<SettingItem> buildSpeedSettings() {
+        ModConfig cfg = ModConfig.get();
+        List<SettingItem> list = new ArrayList<>();
+
+        list.add(new SettingItem(
+                "Mode: " + cfg.speedMode.name(),
+                () -> {
+                    ModConfig.SpeedMode[] modes = ModConfig.SpeedMode.values();
+                    cfg.speedMode = modes[(cfg.speedMode.ordinal() + modes.length - 1) % modes.length];
+                    cfg.sanitize();
+                    cfg.save();
+                },
+                () -> {
+                    ModConfig.SpeedMode[] modes = ModConfig.SpeedMode.values();
+                    cfg.speedMode = modes[(cfg.speedMode.ordinal() + 1) % modes.length];
+                    cfg.sanitize();
+                    cfg.save();
+                }
+        ));
+
+        switch (cfg.speedMode) {
+            case GRIM_ENTITY -> list.add(new SettingItem(
+                    String.format(Locale.US, "Grim Boost: %.2f", cfg.grimEntityBoost),
+                    () -> { cfg.grimEntityBoost -= 0.02; cfg.sanitize(); cfg.save(); },
+                    () -> { cfg.grimEntityBoost += 0.02; cfg.sanitize(); cfg.save(); }
+            ));
+            case NCP -> list.add(new SettingItem(
+                    String.format(Locale.US, "NCP Boost: %.2f", cfg.ncpSpeedBoost),
+                    () -> { cfg.ncpSpeedBoost -= 0.02; cfg.sanitize(); cfg.save(); },
+                    () -> { cfg.ncpSpeedBoost += 0.02; cfg.sanitize(); cfg.save(); }
+            ));
+            case VANILLA -> list.add(new SettingItem(
+                    String.format(Locale.US, "Vanilla Mult: %.2fx", cfg.vanillaSpeedMultiplier),
+                    () -> { cfg.vanillaSpeedMultiplier -= 0.10; cfg.sanitize(); cfg.save(); },
+                    () -> { cfg.vanillaSpeedMultiplier += 0.10; cfg.sanitize(); cfg.save(); }
+            ));
+            case STRAFE_HOP, LOW_HOP, BOOST -> list.add(new SettingItem(
+                    String.format(Locale.US, "Power: %.2f", cfg.customSpeedPower),
+                    () -> { cfg.customSpeedPower -= 0.03; cfg.sanitize(); cfg.save(); },
+                    () -> { cfg.customSpeedPower += 0.03; cfg.sanitize(); cfg.save(); }
+            ));
+        }
+
+        return list;
+    }
+
+    private static List<SettingItem> buildFlySettings() {
+        ModConfig cfg = ModConfig.get();
+        List<SettingItem> list = new ArrayList<>();
+
+        list.add(new SettingItem(
+                "Mode: " + cfg.flyMode.name(),
+                () -> {
+                    ModConfig.FlyMode[] modes = ModConfig.FlyMode.values();
+                    cfg.flyMode = modes[(cfg.flyMode.ordinal() + modes.length - 1) % modes.length];
+                    cfg.sanitize();
+                    cfg.save();
+                },
+                () -> {
+                    ModConfig.FlyMode[] modes = ModConfig.FlyMode.values();
+                    cfg.flyMode = modes[(cfg.flyMode.ordinal() + 1) % modes.length];
+                    cfg.sanitize();
+                    cfg.save();
+                }
+        ));
+
+        list.add(new SettingItem(
+                String.format(Locale.US, "Speed: %.2f", cfg.flySpeed),
+                () -> { cfg.flySpeed -= 0.05; cfg.sanitize(); cfg.save(); },
+                () -> { cfg.flySpeed += 0.05; cfg.sanitize(); cfg.save(); }
+        ));
+
+        return list;
+    }
+
+    private static List<SettingItem> buildUltraBounceSettings() {
+        ModConfig cfg = ModConfig.get();
+        List<SettingItem> list = new ArrayList<>();
+        list.add(new SettingItem(
+                String.format(Locale.US, "Bounce Y: %.2f", cfg.ultraBounceMotionY),
+                () -> { cfg.ultraBounceMotionY -= 0.05; cfg.sanitize(); cfg.save(); },
+                () -> { cfg.ultraBounceMotionY += 0.05; cfg.sanitize(); cfg.save(); }
+        ));
+        return list;
     }
 }
