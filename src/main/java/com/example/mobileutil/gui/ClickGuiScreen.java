@@ -1,8 +1,11 @@
 package com.example.mobileutil.gui;
 
-import com.example.mobileutil.util.SoundUtil;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 
 import java.util.ArrayList;
@@ -77,6 +80,20 @@ public class ClickGuiScreen extends Screen {
 
     public static boolean isModuleEnabled(String name) {
         return Boolean.TRUE.equals(STATES.get(name));
+    }
+
+    private void playToggleSound(boolean enabled) {
+        MinecraftClient mc = this.client != null ? this.client : MinecraftClient.getInstance();
+        if (mc == null || mc.getSoundManager() == null) return;
+
+        try {
+            SoundEvent event = enabled
+                    ? SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP
+                    : SoundEvents.UI_BUTTON_CLICK.value();
+            float pitch = enabled ? 1.25f : 0.85f;
+            mc.getSoundManager().play(PositionedSoundInstance.master(event, pitch, 0.6f));
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
@@ -170,6 +187,7 @@ public class ClickGuiScreen extends Screen {
                 if (mouseX >= tx && mouseX <= tx + tabWidth - 4 && mouseY >= tabY && mouseY <= tabY + tabHeight) {
                     selectedCategory = cats[i];
                     scrollOffset = 0;
+                    playToggleSound(true);
                     return true;
                 }
             }
@@ -193,7 +211,7 @@ public class ClickGuiScreen extends Screen {
                             && mouseY >= y && mouseY <= y + rowHeight) {
                         boolean newState = !isModuleEnabled(mod.name);
                         STATES.put(mod.name, newState);
-                        SoundUtil.playToggleSound(newState);
+                        playToggleSound(newState);
                         return true;
                     }
                 }
