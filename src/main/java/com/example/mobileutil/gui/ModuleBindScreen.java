@@ -4,6 +4,10 @@ import com.example.mobileutil.keybind.KeybindManager;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
+
+import java.lang.reflect.Field;
+import java.util.Map;
 
 public class ModuleBindScreen extends Screen {
 
@@ -11,21 +15,37 @@ public class ModuleBindScreen extends Screen {
     private final String moduleName;
     private boolean listeningForKey = false;
 
+    public ModuleBindScreen() {
+        this(null, "FULLBRIGHT");
+    }
+
     public ModuleBindScreen(Screen parent, String moduleName) {
-        super(Text.literal("Bind: " + (moduleName != null ? moduleName : "Module")));
+        super(Text.literal("Bind: " + (moduleName != null && !moduleName.isEmpty() ? moduleName : "FULLBRIGHT")));
         this.parent = parent;
-        this.moduleName = moduleName != null ? moduleName : "Unknown";
+        this.moduleName = (moduleName != null && !moduleName.isEmpty()) ? moduleName : "FULLBRIGHT";
     }
 
     private String getCurrentBindLabel() {
         try {
-            var bind = KeybindManager.getBind(this.moduleName);
+            KeybindManager.BoundInput bind = KeybindManager.getBind(this.moduleName);
             if (bind != null && bind.getDisplayName() != null && !bind.getDisplayName().isEmpty()) {
                 return bind.getDisplayName();
             }
         } catch (Exception ignored) {
         }
         return "NONE";
+    }
+
+    private void clearCurrentBind() {
+        try {
+            Field f = KeybindManager.class.getDeclaredField("bindings");
+            f.setAccessible(true);
+            Object mapObj = f.get(null);
+            if (mapObj instanceof Map<?, ?> map) {
+                map.remove(this.moduleName);
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
@@ -44,11 +64,9 @@ public class ModuleBindScreen extends Screen {
         int boxX = (this.width - boxW) / 2;
         int boxY = (this.height - boxH) / 2;
 
-        // الإطار والخلفية
         context.fill(boxX, boxY, boxX + boxW, boxY + boxH, 0xEE14171F);
         context.drawBorder(boxX, boxY, boxW, boxH, 0xFF3A7BD5);
 
-        // العنوان
         context.drawCenteredTextWithShadow(
                 this.textRenderer,
                 Text.literal("Keybind: " + this.moduleName),
@@ -57,7 +75,6 @@ public class ModuleBindScreen extends Screen {
                 0xFFFFFF
         );
 
-        // عرض الزر الحالي بأمان بدون NullPointerException
         String statusText = this.listeningForKey
                 ? "Listening for key/click..."
                 : "Current Bind: " + getCurrentBindLabel();
@@ -70,7 +87,6 @@ public class ModuleBindScreen extends Screen {
                 this.listeningForKey ? 0x68D391 : 0xA0AEC0
         );
 
-        // زر التعيين / الاستماع
         int btnX = boxX + 20;
         int btnW = boxW - 40;
         int setBtnY = boxY + 66;
@@ -86,14 +102,14 @@ public class ModuleBindScreen extends Screen {
                 0xFFFFFF
         );
 
-        // زر مسح الربط والرجوع
         int clearBtnY = boxY + 94;
-        context.fill(btnX, clearBtnY, btnX + (btnW / 2) - 4, clearBtnY + 22, 0xFF742A2A);
-        context.drawBorder(btnX, clearBtnY, (btnW / 2) - 4, 22, 0xFFFC8181);
+        int clearW = (btnW / 2) - 4;
+        context.fill(btnX, clearBtnY, btnX + clearW, clearBtnY + 22, 0xFF742A2A);
+        context.drawBorder(btnX, clearBtnY, clearW, 22, 0xFFFC8181);
         context.drawCenteredTextWithShadow(
                 this.textRenderer,
                 Text.literal("Clear"),
-                btnX + ((btnW / 2) - 4) / 2,
+                btnX + clearW / 2,
                 clearBtnY + 7,
                 0xFFFFFF
         );
@@ -126,34 +142,24 @@ public class ModuleBindScreen extends Screen {
         int clearBtnY = boxY + 94;
         int btnH = 22;
 
-        // إذا كان بوضع الاستماع وضغط زر ماوس
         if (this.listeningForKey) {
-            try {
-                KeybindManager.setMouseBind(this.moduleName, button);
-            } catch (Exception ignored) {
-            }
+            KeybindManager.setBind(this.moduleName, KeybindManager.InputType.MOUSE, button);
             this.listeningForKey = false;
             return true;
         }
 
         if (button == 0) {
-            // زر Set Bind / Cancel
             if (mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= setBtnY && mouseY <= setBtnY + btnH) {
                 this.listeningForKey = !this.listeningForKey;
                 return true;
             }
 
-            // زر Clear
             int clearW = (btnW / 2) - 4;
             if (mouseX >= btnX && mouseX <= btnX + clearW && mouseY >= clearBtnY && mouseY <= clearBtnY + btnH) {
-                try {
-                    KeybindManager.clearBind(this.moduleName);
-                } catch (Exception ignored) {
-                }
+                clearCurrentBind();
                 return true;
             }
 
-            // زر Back
             int backX = btnX + (btnW / 2) + 4;
             int backW = (btnW / 2) - 4;
             if (mouseX >= backX && mouseX <= backX + backW && mouseY >= clearBtnY && mouseY <= clearBtnY + btnH) {
@@ -168,15 +174,16 @@ public class ModuleBindScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (this.listeningForKey) {
-            try {
-                KeybindManager.setKeyBind(this.moduleName, keyCode, scanCode);
-            } catch (Exception ignored) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                this.listeningForKey = false;
+                return true;
             }
+            KeybindManager.setBind(this.moduleName, KeybindManager.InputType.KEY, keyCode);
             this.listeningForKey = false;
             return true;
         }
 
-        if (keyCode == 256) { // ESC
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
             closeScreen();
             return true;
         }
